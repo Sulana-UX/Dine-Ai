@@ -1,0 +1,235 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model CartItem {
+  id            Int          @id @default(autoincrement())
+  sessionId     String
+  menuItemId    Int
+  quantity      Int
+  guestToken    String
+  guestNickname String
+  notes         String?
+  MenuItem      MenuItem     @relation(fields: [menuItemId], references: [id])
+  TableSession  TableSession @relation(fields: [sessionId], references: [id])
+}
+
+model MenuItem {
+  id                Int         @id @default(autoincrement())
+  name              String
+  description       String?
+  price             Float
+  imageUrl          String?
+  category          String
+  estimatedPrepTime Int
+  aiTags            String[]
+  isAvailable       Boolean     @default(true)
+  isDeleted         Boolean     @default(false)
+  timeSlots         String[]
+  weatherTags       String[]
+  CartItem          CartItem[]
+  OrderItem         OrderItem[]
+}
+
+model Order {
+  id           Int          @id @default(autoincrement())
+  sessionId    String
+  status       OrderStatus  @default(CONFIRMED)
+  orderType    OrderType    @default(DINE_IN)
+  totalAmount  Decimal      @db.Decimal(10, 2)
+  createdAt    DateTime     @default(now())
+  TableSession TableSession @relation(fields: [sessionId], references: [id])
+  OrderItem    OrderItem[]
+  Payment      Payment[]
+}
+
+model OrderItem {
+  id             Int        @id @default(autoincrement())
+  orderId        Int
+  menuItemId     Int
+  quantity       Int
+  unitPrice      Float
+  notes          String?
+  batchId        String?
+  guestToken     String
+  guestNickname  String
+  isPaid         Boolean    @default(false)
+  status         ItemStatus @default(PENDING)
+  assignedChefId Int?
+  readyAt        DateTime?
+  // ── Lifecycle timestamps ───────────────────────────────────────────────────
+  placedAt       DateTime   @default(now())   // Row created (customer placed item)
+  // ── KDS enhancements ───────────────────────────────────────────────────────
+  isExpress      Boolean    @default(false)   // Priority flag — jumps the queue
+  eta            DateTime?                    // Computed delivery ETA
+  acceptedAt     DateTime?                    // PENDING → QUEUED timestamp
+  cookingAt      DateTime?                    // QUEUED  → COOKING timestamp
+  completedAt    DateTime?                    // COOKING → READY timestamp
+  servedAt       DateTime?                    // READY   → SERVED timestamp
+  User           User?      @relation(fields: [assignedChefId], references: [id])
+  MenuItem       MenuItem   @relation(fields: [menuItemId], references: [id])
+  Order          Order      @relation(fields: [orderId], references: [id])
+}
+
+model Payment {
+  id            Int           @id @default(autoincrement())
+  orderId       Int
+  guestToken    String
+  guestNickname String        @default("")
+  amount        Decimal       @db.Decimal(10, 2)
+  splitType     SplitType
+  paymentMethod String
+  status        PaymentStatus @default(PENDING)
+  payhereRef    String?
+  createdAt     DateTime      @default(now())
+  Order         Order         @relation(fields: [orderId], references: [id])
+}
+
+model RestaurantTable {
+  id          Int      @id @default(autoincrement())
+  tableNumber String   @unique
+  qrCodeUrl   String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model TableSession {
+  id                String        @id @default(uuid())
+  tableNumber       String?
+  members           String[]      @default([])
+  status            SessionStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  endedAt           DateTime?
+  groupCart         Json?         // live group cart — survives server restart & refresh
+  confirmedCart     Json?         // snapshot at order placement — used for post-order restore
+  assignedWaiterIds Int[]         @default([]) // waiter IDs (1 normally, 2 when >10 items)
+  CartItem          CartItem[]
+  Order             Order[]
+}
+
+model User {
+  id               Int             @id @default(autoincrement())
+  name             String
+  email            String          @unique
+  passwordHash     String
+  role             Role
+  kitchenSection   KitchenSection?
+  isOnline         Boolean         @default(false)
+  isSuspended      Boolean         @default(false)
+  currentQueueTime Int             @default(0)
+  createdAt        DateTime        @default(now())
+  isDeleted        Boolean         @default(false)
+  phone            String?
+  profilePic       String?
+  OrderItem        OrderItem[]
+  ActivityLog      ActivityLog[]
+}
+
+model StoreSettings {
+  id                 Int      @id @default(1)
+  serviceCharge      Decimal  @default(0)   @db.Decimal(5, 2)
+  taxRate            Decimal  @default(5)   @db.Decimal(5, 2)
+  expressFee         Decimal  @default(700) @db.Decimal(10, 2)
+  minimumOrderAmount Decimal  @default(0)   @db.Decimal(10, 2)
+  updatedAt          DateTime @updatedAt
+}
+
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+  User      User?    @relation(fields: [userId], references: [id])
+}
+
+enum ItemStatus {
+  PENDING
+  QUEUED
+  COOKING
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum KitchenSection {
+  HOT
+  COLD
+  PASTRY
+}
+
+enum OrderStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+}
+
+enum Role {
+  MANAGER
+  CHEF
+  WAITER
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum SplitType {
+  ITEMIZED
+  PROPORTIONAL
+  FULL
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  COMPLETED
+  FAILED
+}
+
+model DailySalesSnapshot {
+  id               Int      @id @default(autoincrement())
+  date             DateTime @unique @db.Date
+  totalRevenue     Decimal  @db.Decimal(10, 2)
+  orderCount       Int
+  weatherCondition String?
+  tempCelsius      Float?
+  isHoliday        Boolean  @default(false)
+  holidayName      String?
+  isSynthetic      Boolean  @default(false)
+  createdAt        DateTime @default(now())
+}
+
+model SalesForecast {
+  id               Int      @id @default(autoincrement())
+  date             DateTime @unique @db.Date
+  predictedRevenue Decimal  @db.Decimal(10, 2)
+  lowerBound       Decimal  @db.Decimal(10, 2)
+  upperBound       Decimal  @db.Decimal(10, 2)
+  isHoliday        Boolean  @default(false)
+  holidayName      String?
+  generatedAt      DateTime @default(now())
+}
+
+model ItemSalesForecast {
+  id           Int      @id @default(autoincrement())
+  date         DateTime @db.Date
+  menuItemId   Int
+  menuItemName String
+  category     String
+  predictedQty Int
+  confidence   String   @default("medium")
+  generatedAt  DateTime @default(now())
+
+  @@unique([date, menuItemId])
+}

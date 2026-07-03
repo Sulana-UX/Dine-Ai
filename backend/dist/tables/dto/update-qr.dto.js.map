@@ -1,0 +1,1 @@
+{"version":3,"sources":["../../../src/tables/dto/update-qr.dto.ts"],"sourcesContent":["import { IsOptional, IsString } from 'class-validator';\n\nexport class UpdateQrDto {\n  @IsString()\n  @IsOptional()\n  qrCodeUrl?: string;\n}\n"],"names":["UpdateQrDto"],"mappings":";;;;+BAEaA;;;eAAAA;;;gCAFwB;;;;;;;;;;AAE9B,IAAA,AAAMA,cAAN,MAAMA;AAIb"}

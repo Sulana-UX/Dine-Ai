@@ -1,0 +1,1 @@
+{"version":3,"sources":["../../../src/tables/dto/create-table.dto.ts"],"sourcesContent":["import { IsNotEmpty, IsString } from 'class-validator';\n\nexport class CreateTableDto {\n  @IsString()\n  @IsNotEmpty()\n  tableNumber: string;\n}\n"],"names":["CreateTableDto"],"mappings":";;;;+BAEaA;;;eAAAA;;;gCAFwB;;;;;;;;;;AAE9B,IAAA,AAAMA,iBAAN,MAAMA;AAIb"}
