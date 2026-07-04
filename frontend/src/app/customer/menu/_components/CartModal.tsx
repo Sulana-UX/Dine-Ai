@@ -1,0 +1,1433 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ShoppingCart, X, Plus, Minus, ImageIcon, UtensilsCrossed, CheckCircle, XCircle, Loader2, AlertTriangle, MinusCircle, Zap, QrCode, ScanLine } from "lucide-react";
+import type { Socket } from "socket.io-client";
+import {
+  useCartStore,
+  cartTotal,
+  cartCount,
+  type CartEntry,
+  type OrderConfirmedPayload,
+  type OrderItemStatus,
+} from "@/store/useCartStore";
+import { useStoreSettings, type StoreSettings } from "@/hooks/useStoreSettings";
+import CheckoutScreen, { WaitingForWaiterScreen, PaidScreen, buildGuestBills, type SplitType, type FeedbackData } from "./CheckoutScreen";
+
+// ── Per-item kitchen status display ───────────────────────────────────────────
+
+const STATUS_META: Record<string, { dot: string; label: string; color: string; pulse?: boolean }> = {
+  PENDING:   { dot: "rgba(100,116,139,0.80)", label: "Waiting",    color: "rgba(148,163,184,0.65)" },
+  QUEUED:    { dot: "rgba(217,119,6,0.90)",   label: "Queued",     color: "rgba(251,191,36,0.80)" },
+  COOKING:   { dot: "rgba(249,115,22,0.90)",  label: "In kitchen", color: "rgba(253,186,116,0.90)", pulse: true },
+  READY:     { dot: "rgba(34,197,94,0.90)",   label: "Ready ✓",   color: "rgba(134,239,172,0.90)" },
+  SERVED:    { dot: "rgba(100,116,139,0.45)", label: "Served",     color: "rgba(148,163,184,0.40)" },
+  CANCELLED: { dot: "rgba(239,68,68,0.55)",   label: "Cancelled",  color: "rgba(252,165,165,0.55)" },
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+const lkr = (n: number) => `Rs. ${n.toFixed(2)}`;
+
+// ── Express confirmation dialog ───────────────────────────────────────────────
+
+function ExpressDialog({ onAgree, onDecline, expressFee }: { onAgree: () => void; onDecline: () => void; expressFee: number }) {
+  return (
+    <motion.div
+      className="absolute inset-0 z-10 flex items-end sm:items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.70)", backdropFilter: "blur(6px)" }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
+    >
+      <motion.div
+        className="w-full max-w-sm rounded-3xl p-6 flex flex-col gap-5"
+        style={{
+          background: "rgba(18,16,12,0.98)",
+          border:     "1px solid rgba(251,191,36,0.25)",
+          boxShadow:  "0 24px 60px rgba(0,0,0,0.80)",
+        }}
+        initial={{ y: 40, scale: 0.94, opacity: 0 }}
+        animate={{ y: 0,  scale: 1,    opacity: 1 }}
+        exit={{    y: 40, scale: 0.94, opacity: 0 }}
+        transition={{ type: "spring", stiffness: 340, damping: 28 }}
+      >
+        {/* Icon */}
+        <div className="flex items-center gap-3">
+          <div
+            className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+            style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.28)" }}
+          >
+            <Zap className="w-5 h-5 text-amber-400" strokeWidth={2.5} />
+          </div>
+          <h3 className="text-[17px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+            Express Priority
+          </h3>
+        </div>
+
+        {/* Explanation */}
+        <p className="text-[13px] leading-relaxed" style={{ color: "rgba(255,255,255,0.55)" }}>
+          Your order jumps to the <span style={{ color: "rgba(251,191,36,0.90)", fontWeight: 700 }}>top of the kitchen queue</span> — ideal when the restaurant is busy and you&apos;re short on time.
+        </p>
+
+        {/* Fee callout */}
+        <div
+          className="flex items-center justify-between px-4 py-3 rounded-2xl"
+          style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.18)" }}
+        >
+          <span className="text-[12px] font-semibold" style={{ color: "rgba(251,191,36,0.70)" }}>
+            Express surcharge
+          </span>
+          <span className="text-[15px] font-black text-amber-400">+{lkr(expressFee)}</span>
+        </div>
+
+        {/* Actions */}
+        <div className="flex flex-col gap-2.5">
+          <button
+            onClick={onAgree}
+            className="w-full py-3.5 rounded-2xl text-[14px] font-black text-black active:scale-[0.98] transition-transform"
+            style={{ background: "linear-gradient(135deg, #fbbf24, #d97706)" }}
+          >
+            Add Express · +{lkr(expressFee)}
+          </button>
+          <button
+            onClick={onDecline}
+            className="w-full py-2.5 text-[13px] font-semibold"
+            style={{ color: "rgba(255,255,255,0.32)" }}
+          >
+            No thanks
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ── Order-flow screens ────────────────────────────────────────────────────────
+
+function CartScreen({
+  onClose, onPlace,
+  groupEntries, onGroupInc, onGroupDec, onGroupRemove,
+  groupOrderingBy,
+  isExpress, onToggleExpress, showExpressDialog, setShowExpressDialog,
+  settings,
+}: {
+  onClose:              () => void;
+  onPlace:              () => void;
+  groupEntries?:        CartEntry[];
+  onGroupInc?:          (itemId: number, addedBy?: string) => void;
+  onGroupDec?:          (itemId: number, addedBy?: string) => void;
+  onGroupRemove?:       (itemId: number, addedBy?: string) => void;
+  groupOrderingBy?:     string | null;
+  isExpress:            boolean;
+  onToggleExpress:      (v: boolean) => void;
+  showExpressDialog:    boolean;
+  setShowExpressDialog: (v: boolean) => void;
+  settings:             StoreSettings;
+}) {
+  const { entries: storeEntries, incrementItem, decrementItem, removeItem } = useCartStore();
+  const [minOrderError, setMinOrderError] = useState("");
+  const entries        = groupEntries ?? storeEntries;
+  const subtotal       = cartTotal(entries);
+  const serviceCharge  = subtotal * (settings.serviceCharge / 100);
+  const tax            = subtotal * (settings.taxRate / 100);
+  const expressFee     = settings.expressFee;
+  const total          = subtotal + serviceCharge + tax + (isExpress ? expressFee : 0);
+  const qty            = cartCount(entries);
+
+  function handlePlace() {
+    if (subtotal < settings.minimumOrderAmount && settings.minimumOrderAmount > 0) {
+      setMinOrderError(
+        `Minimum order is ${lkr(settings.minimumOrderAmount)}. Add ${lkr(settings.minimumOrderAmount - subtotal)} more to proceed.`
+      );
+      return;
+    }
+    setMinOrderError("");
+    onPlace();
+  }
+
+  return (
+    <motion.div
+      key="cart"
+      className="flex flex-col min-h-0"
+      style={{ height: "100%", flex: "1 1 0" }}
+      initial={{ opacity: 0, x: -16 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -16 }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
+    >
+      {/* Header */}
+      <div
+        className="flex items-center justify-between px-5 pt-5 pb-4 flex-shrink-0"
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+            style={{ background: "rgba(217,119,6,0.14)", border: "1px solid rgba(217,119,6,0.28)" }}
+          >
+            <ShoppingCart className="w-4 h-4 text-amber-500" strokeWidth={2} />
+          </div>
+          <div>
+            <h2 className="text-[15px] font-black leading-none" style={{ color: "rgba(255,255,255,0.95)" }}>
+              Your Order
+            </h2>
+            {qty > 0 && (
+              <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.28)" }}>
+                {qty} item{qty > 1 ? "s" : ""} selected
+              </p>
+            )}
+          </div>
+        </div>
+        <button
+          onClick={onClose}
+          className="w-8 h-8 rounded-xl flex items-center justify-center active:scale-90 transition-transform"
+          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.40)" }}
+        >
+          <X className="w-4 h-4" strokeWidth={2} />
+        </button>
+      </div>
+
+      {/* Items */}
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5 min-h-0">
+        {entries.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+            <UtensilsCrossed className="w-14 h-14" style={{ color: "rgba(255,255,255,0.07)" }} strokeWidth={1.5} />
+            <p className="text-[14px] font-bold" style={{ color: "rgba(255,255,255,0.25)" }}>
+              Your cart is empty
+            </p>
+            <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.15)" }}>
+              Browse the menu and add something delicious
+            </p>
+          </div>
+        ) : (
+          entries.map((entry) => {
+            const { item, qty: q, addedBy } = entry;
+            const rowKey = `${item.id}-${addedBy ?? "solo"}`;
+            const handleInc = onGroupInc
+              ? () => onGroupInc(item.id, addedBy)
+              : () => incrementItem(item.id);
+            const handleDec = onGroupDec
+              ? () => onGroupDec(item.id, addedBy)
+              : () => decrementItem(item.id);
+            const handleRem = onGroupRemove
+              ? () => onGroupRemove(item.id, addedBy)
+              : () => removeItem(item.id);
+
+            return (
+              <div
+                key={rowKey}
+                className="flex items-center gap-3 p-2.5 rounded-2xl"
+                style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
+              >
+                <div
+                  className="rounded-xl overflow-hidden flex-shrink-0"
+                  style={{ width: 52, height: 52, background: "rgba(255,255,255,0.05)" }}
+                >
+                  {item.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <ImageIcon className="w-5 h-5" style={{ color: "rgba(255,255,255,0.15)" }} />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-[13px] font-bold truncate" style={{ color: "rgba(255,255,255,0.90)" }}>
+                      {item.name}
+                    </p>
+                    {addedBy && (
+                      <span
+                        className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                        style={{
+                          background: "rgba(217,119,6,0.15)",
+                          color:      "rgba(217,119,6,0.85)",
+                          border:     "1px solid rgba(217,119,6,0.20)",
+                        }}
+                      >
+                        {addedBy}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] mt-0.5" style={{ color: "rgba(255,255,255,0.28)" }}>
+                    {lkr(item.price)} each
+                  </p>
+                  <p className="text-[13px] font-black text-amber-400 mt-0.5">
+                    {lkr(item.price * q)}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <div
+                    className="flex items-center rounded-xl overflow-hidden"
+                    style={{ background: "rgba(255,255,255,0.07)" }}
+                  >
+                    <button
+                      onClick={handleDec}
+                      className="w-8 h-8 flex items-center justify-center active:scale-75 transition-transform"
+                      style={{ color: "rgba(255,255,255,0.45)" }}
+                    >
+                      <Minus className="w-3 h-3" strokeWidth={2.5} />
+                    </button>
+                    <span className="w-6 text-center text-[13px] font-black select-none" style={{ color: "rgba(255,255,255,0.90)" }}>
+                      {q}
+                    </span>
+                    <button
+                      onClick={handleInc}
+                      className="w-8 h-8 flex items-center justify-center active:scale-75 transition-transform"
+                      style={{ color: "rgba(255,255,255,0.45)" }}
+                    >
+                      <Plus className="w-3 h-3" strokeWidth={2.5} />
+                    </button>
+                  </div>
+                  <button
+                    onClick={handleRem}
+                    className="w-8 h-8 flex items-center justify-center rounded-xl active:scale-90 transition-transform"
+                    style={{ color: "rgba(239,68,68,0.55)" }}
+                  >
+                    <X className="w-3.5 h-3.5" strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Summary + CTA */}
+      {entries.length > 0 && (
+        <div
+          className="px-5 pt-4 pb-5 flex-shrink-0 space-y-4"
+          style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
+        >
+          {/* Express toggle */}
+          <button
+            onClick={() => isExpress ? onToggleExpress(false) : setShowExpressDialog(true)}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all active:scale-[0.98]"
+            style={isExpress ? {
+              background: "rgba(251,191,36,0.10)",
+              border:     "1px solid rgba(251,191,36,0.35)",
+            } : {
+              background: "rgba(255,255,255,0.04)",
+              border:     "1px solid rgba(255,255,255,0.08)",
+            }}
+          >
+            <Zap
+              className="w-4 h-4 flex-shrink-0"
+              strokeWidth={2.5}
+              style={{ color: isExpress ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.30)" }}
+            />
+            <div className="flex-1 text-left">
+              <p className="text-[12px] font-black" style={{ color: isExpress ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.50)" }}>
+                Express Priority
+              </p>
+              <p className="text-[10px]" style={{ color: isExpress ? "rgba(251,191,36,0.55)" : "rgba(255,255,255,0.22)" }}>
+                {isExpress ? "Top of the queue · tap to remove" : `Jump the kitchen queue · +${lkr(expressFee)}`}
+              </p>
+            </div>
+            <div
+              className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all"
+              style={isExpress ? {
+                background:   "rgba(251,191,36,0.90)",
+                borderColor:  "rgba(251,191,36,0.90)",
+              } : {
+                background:   "transparent",
+                borderColor:  "rgba(255,255,255,0.20)",
+              }}
+            >
+              {isExpress && <div className="w-2 h-2 rounded-full bg-black" />}
+            </div>
+          </button>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+              <span>Subtotal</span><span>{lkr(subtotal)}</span>
+            </div>
+            {settings.serviceCharge > 0 && (
+              <div className="flex justify-between text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+                <span>Service Charge ({settings.serviceCharge}%)</span><span>{lkr(serviceCharge)}</span>
+              </div>
+            )}
+            {settings.taxRate > 0 && (
+              <div className="flex justify-between text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+                <span>Tax / VAT ({settings.taxRate}%)</span><span>{lkr(tax)}</span>
+              </div>
+            )}
+            {isExpress && (
+              <div className="flex justify-between text-[12px]" style={{ color: "rgba(251,191,36,0.75)" }}>
+                <span>Express Priority</span><span>+{lkr(expressFee)}</span>
+              </div>
+            )}
+            <div
+              className="flex justify-between text-[16px] font-black pt-2.5"
+              style={{ borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.95)" }}
+            >
+              <span>Total</span>
+              <span className="text-amber-400">{lkr(total)}</span>
+            </div>
+          </div>
+
+          {groupOrderingBy && (
+            <div
+              className="flex items-center gap-2.5 px-4 py-3 rounded-2xl"
+              style={{ background: "rgba(217,119,6,0.10)", border: "1px solid rgba(217,119,6,0.25)" }}
+            >
+              <Loader2 className="w-4 h-4 text-amber-500 animate-spin flex-shrink-0" strokeWidth={2} />
+              <p className="text-[12px] font-semibold" style={{ color: "rgba(217,119,6,0.85)" }}>
+                {groupOrderingBy} is placing the order…
+              </p>
+            </div>
+          )}
+          {minOrderError && (
+            <div
+              className="flex items-start gap-2.5 px-4 py-3 rounded-2xl"
+              style={{ background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.25)" }}
+            >
+              <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" strokeWidth={2} />
+              <p className="text-[12px] font-semibold" style={{ color: "rgba(252,165,165,0.90)" }}>
+                {minOrderError}
+              </p>
+            </div>
+          )}
+          <button
+            onClick={handlePlace}
+            disabled={!!groupOrderingBy}
+            className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{
+              background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
+              boxShadow:  groupOrderingBy ? "none" : "0 6px 28px rgba(180,83,9,0.50)",
+            }}
+          >
+            {groupOrderingBy ? `${groupOrderingBy} is placing…` : `Place Order · ${lkr(total)}`}
+          </button>
+          <p className="text-center text-[10px]" style={{ color: "rgba(255,255,255,0.18)" }}>
+            Pre-payment model · Your order is live the moment you confirm
+          </p>
+        </div>
+      )}
+
+      {/* Express confirmation dialog */}
+      <AnimatePresence>
+        {showExpressDialog && (
+          <ExpressDialog
+            onAgree={() => { onToggleExpress(true); setShowExpressDialog(false); }}
+            onDecline={() => setShowExpressDialog(false)}
+            expressFee={expressFee}
+          />
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+function PendingScreen() {
+  return (
+    <motion.div
+      key="pending"
+      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12"
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.92 }}
+      transition={{ duration: 0.28, ease: "easeOut" }}
+    >
+      {/* Pulsing rings */}
+      <div className="relative flex items-center justify-center">
+        {[0, 1, 2].map((i) => (
+          <motion.div
+            key={i}
+            className="absolute rounded-full border"
+            style={{
+              width:        64 + i * 32,
+              height:       64 + i * 32,
+              borderColor:  `rgba(217,119,6,${0.35 - i * 0.10})`,
+            }}
+            animate={{ scale: [1, 1.12, 1], opacity: [0.6, 0.15, 0.6] }}
+            transition={{
+              duration:   1.8,
+              ease:       "easeInOut",
+              repeat:     Infinity,
+              delay:      i * 0.28,
+            }}
+          />
+        ))}
+        <div
+          className="relative z-10 w-16 h-16 rounded-full flex items-center justify-center"
+          style={{ background: "rgba(217,119,6,0.15)", border: "1px solid rgba(217,119,6,0.35)" }}
+        >
+          <Loader2 className="w-7 h-7 text-amber-500 animate-spin" strokeWidth={2} />
+        </div>
+      </div>
+
+      <div className="text-center space-y-2">
+        <h3 className="text-[17px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>
+          Sending your order…
+        </h3>
+        <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+          Confirming with the kitchen · Please wait
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+function ConfirmedScreen({
+  onClose, cancelError, onClearCancelError, onCancelItem, onOrderMore, onPlaceNewItems, onCheckout,
+  groupEntries, isAddingToOrder, settings,
+}: {
+  onClose:            () => void;
+  cancelError:        string | null;
+  onClearCancelError: () => void;
+  onCancelItem:       (orderItemId: number) => void;
+  onOrderMore:        () => void;
+  onPlaceNewItems:    () => void;
+  onCheckout:         () => void;
+  groupEntries?:      CartEntry[];
+  isAddingToOrder?:   boolean;
+  settings:           StoreSettings;
+}) {
+  const { orderId, estimatedWait, tableNumber, confirmedEntries, orderItems, entries, guestNickname } = useCartStore();
+
+  const rateMultiplier = 1 + (settings.taxRate + settings.serviceCharge) / 100;
+
+  const grandSubtotal = cartTotal(confirmedEntries);
+  const grandTotal    = grandSubtotal * rateMultiplier;
+
+  // In group mode, "new items to add" come from the group cart; fall back to solo Zustand entries
+  const pendingEntries  = (groupEntries && groupEntries.length > 0) ? groupEntries : entries;
+  const newSubtotal     = cartTotal(pendingEntries);
+  const newTotal        = newSubtotal * rateMultiplier;
+
+  // Checkout is only allowed once every active item is SERVED or CANCELLED
+  const activeOrderItems  = orderItems.filter((oi) => oi.status !== "CANCELLED");
+  const servedCount       = activeOrderItems.filter((oi) => oi.status === "SERVED").length;
+  const allServed         = activeOrderItems.length > 0 && servedCount === activeOrderItems.length;
+
+  // Hoist matchedOis so we can compute paid totals alongside item rendering
+  const matchedOis = (() => {
+    const remaining = [...orderItems];
+    return confirmedEntries.map(({ item, addedBy }) => {
+      const byNick = remaining.findIndex(
+        (o) => o.menuItemId === item.id &&
+                (!addedBy || !o.guestNickname || o.guestNickname === addedBy),
+      );
+      const idx = byNick !== -1 ? byNick : remaining.findIndex((o) => o.menuItemId === item.id);
+      return idx !== -1 ? remaining.splice(idx, 1)[0] : undefined;
+    });
+  })();
+
+  const paidSubtotal   = confirmedEntries.reduce(
+    (s, e, i) => (matchedOis[i]?.isPaid ? s + e.item.price * e.qty : s), 0,
+  );
+  const paidTotal      = paidSubtotal * rateMultiplier;
+  const remainingTotal = Math.max(0, grandTotal - paidTotal);
+  const hasPaidItems   = paidTotal > 0;
+
+  return (
+    <motion.div
+      key="confirmed"
+      className="flex flex-col flex-1 min-h-0"
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.92 }}
+      transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {/* Success hero */}
+      <div className="flex flex-col items-center pt-8 pb-6 px-8 gap-4">
+        <div className="relative flex items-center justify-center">
+          <div
+            className="absolute w-24 h-24 rounded-full"
+            style={{ background: "radial-gradient(circle, rgba(34,197,94,0.20) 0%, transparent 70%)" }}
+          />
+          <motion.div
+            initial={{ scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 360, damping: 22, delay: 0.1 }}
+          >
+            <CheckCircle className="w-16 h-16 text-emerald-400" strokeWidth={1.5} />
+          </motion.div>
+        </div>
+
+        <div className="text-center space-y-1">
+          <h3 className="text-[20px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+            Order Confirmed!
+          </h3>
+          {orderId && (
+            <p className="text-[12px] font-semibold" style={{ color: "rgba(217,119,6,0.80)" }}>
+              #{orderId} · Table {tableNumber}
+            </p>
+          )}
+        </div>
+
+        {estimatedWait !== null && (
+          <div
+            className="px-4 py-2 rounded-xl"
+            style={{ background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.20)" }}
+          >
+            <span className="text-[12px] font-bold" style={{ color: "rgba(134,239,172,0.90)" }}>
+              Estimated wait: ~{estimatedWait} min
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* All orders — current (live status) + new pending items */}
+      <div
+        className="flex-1 overflow-y-auto px-5 pb-2 min-h-0"
+        style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
+      >
+        {/* ── Current order (live status badges + cancel) ── */}
+        <div className="pt-3 pb-3 space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+            {orderId ? `Order #${orderId}` : "Current Order"}
+          </p>
+          <AnimatePresence initial={false}>
+          {confirmedEntries.map(({ item, qty, addedBy }, idx) => {
+            const oi        = matchedOis[idx];
+            const isPaid    = oi?.isPaid === true;
+            const status    = oi?.status ?? "PENDING";
+            const isOwn     = !addedBy || addedBy === guestNickname;
+            const canCancel = status === "PENDING" && oi != null && isOwn && !isPaid;
+            const meta      = STATUS_META[status] ?? STATUS_META["PENDING"];
+            return (
+              <motion.div
+                key={`${addedBy ?? "solo"}-${item.id}-${idx}`}
+                className="flex items-start gap-3 rounded-xl px-2 py-1 -mx-2"
+                style={isPaid ? { background: "rgba(34,197,94,0.06)", border: "1px solid rgba(34,197,94,0.14)" } : undefined}
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                transition={{ duration: 0.25, ease: "easeInOut" }}
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className="text-[12px] font-medium leading-snug"
+                      style={{ color: isPaid ? "rgba(134,239,172,0.75)" : "rgba(255,255,255,0.65)" }}
+                    >
+                      {qty}× {item.name}
+                    </span>
+                    {oi?.isExpress && (
+                      <span
+                        className="flex items-center gap-0.5 text-[9px] font-black px-1.5 py-0.5 rounded-full flex-shrink-0"
+                        style={{
+                          background: "rgba(251,191,36,0.15)",
+                          color:      "rgba(251,191,36,0.90)",
+                          border:     "1px solid rgba(251,191,36,0.30)",
+                        }}
+                      >
+                        <Zap className="w-2.5 h-2.5" strokeWidth={2.5} />
+                        Express
+                      </span>
+                    )}
+                    {addedBy && (
+                      <span
+                        className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                        style={{
+                          background: "rgba(217,119,6,0.15)",
+                          color:      "rgba(217,119,6,0.85)",
+                          border:     "1px solid rgba(217,119,6,0.20)",
+                        }}
+                      >
+                        {addedBy}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    {isPaid ? (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: "rgba(34,197,94,0.90)" }} />
+                        <span className="text-[10px] font-semibold" style={{ color: "rgba(134,239,172,0.90)" }}>Paid ✓</span>
+                      </>
+                    ) : (
+                      <>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${meta.pulse ? "animate-pulse" : ""}`}
+                          style={{ background: meta.dot }}
+                        />
+                        <span className="text-[10px] font-semibold" style={{ color: meta.color }}>{meta.label}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                  <span
+                    className="text-[12px] font-bold tabular-nums"
+                    style={{ color: isPaid ? "rgba(134,239,172,0.70)" : "rgba(251,191,36,0.80)" }}
+                  >
+                    {lkr(item.price * qty)}
+                  </span>
+                  {canCancel && (
+                    <button
+                      onClick={() => oi && onCancelItem(oi.orderItemId)}
+                      title="Cancel 1 unit"
+                      className="w-6 h-6 flex items-center justify-center rounded-lg active:scale-90 transition-transform"
+                      style={{ color: "rgba(239,68,68,0.65)" }}
+                    >
+                      <MinusCircle className="w-4 h-4" strokeWidth={2} />
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
+          </AnimatePresence>
+        </div>
+
+        {/* ── New items pending placement ── */}
+        {pendingEntries.length > 0 && (
+          <div className="pt-3 pb-2 space-y-2" style={{ borderTop: "1px solid rgba(217,119,6,0.20)" }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(217,119,6,0.70)" }}>
+              New items to add
+            </p>
+            {pendingEntries.map(({ item, qty, addedBy }, idx) => (
+              <div key={`${item.id}-${addedBy ?? idx}`} className="flex items-center gap-2">
+                <span className="flex-1 text-[12px] font-medium" style={{ color: "rgba(255,255,255,0.70)" }}>
+                  {qty}× {item.name}
+                </span>
+                {addedBy && (
+                  <span
+                    className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                    style={{
+                      background: "rgba(217,119,6,0.15)",
+                      color:      "rgba(217,119,6,0.85)",
+                      border:     "1px solid rgba(217,119,6,0.20)",
+                    }}
+                  >
+                    {addedBy}
+                  </span>
+                )}
+                <span className="text-[12px] font-bold text-amber-400/80 tabular-nums flex-shrink-0">{lkr(item.price * qty)}</span>
+              </div>
+            ))}
+            <div className="flex justify-between pt-1" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
+              <span className="text-[11px]" style={{ color: "rgba(217,119,6,0.60)" }}>New order total (incl. tax)</span>
+              <span className="text-[11px] font-bold text-amber-400">{lkr(newTotal)}</span>
+            </div>
+          </div>
+        )}
+
+        {/* ── Grand total / remaining ── */}
+        <div className="py-3 mt-2 space-y-1.5" style={{ borderTop: "2px solid rgba(217,119,6,0.30)" }}>
+          {hasPaidItems ? (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.40)" }}>Total Bill</span>
+                <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.40)" }}>{lkr(grandTotal)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold" style={{ color: "rgba(134,239,172,0.80)" }}>Paid</span>
+                <span className="text-[12px] font-semibold" style={{ color: "rgba(134,239,172,0.80)" }}>−{lkr(paidTotal)}</span>
+              </div>
+              <div className="flex items-center justify-between pt-1" style={{ borderTop: "1px solid rgba(217,119,6,0.20)" }}>
+                <div>
+                  <span className="text-[14px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>Remaining</span>
+                  <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                    incl. {settings.taxRate}% tax{settings.serviceCharge > 0 ? ` + ${settings.serviceCharge}% service` : ""}
+                  </p>
+                </div>
+                <span className="text-[18px] font-black text-amber-400">{lkr(remainingTotal)}</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[14px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>Total Bill</span>
+                <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                  all orders · incl. {settings.taxRate}% tax{settings.serviceCharge > 0 ? ` + ${settings.serviceCharge}% service` : ""}
+                </p>
+              </div>
+              <span className="text-[18px] font-black text-amber-400">{lkr(grandTotal)}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Cancel error banner */}
+      <AnimatePresence>
+        {cancelError && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.22 }}
+            className="mx-5 mb-3 px-4 py-3 rounded-2xl flex items-start gap-3 flex-shrink-0"
+            style={{ background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.25)" }}
+          >
+            <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" strokeWidth={2} />
+            <div className="flex-1 min-w-0">
+              <p className="text-[12px] font-bold text-red-300 leading-snug">{cancelError}</p>
+            </div>
+            <button
+              onClick={onClearCancelError}
+              className="flex-shrink-0 w-5 h-5 flex items-center justify-center"
+              style={{ color: "rgba(239,68,68,0.50)" }}
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={2.5} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Actions */}
+      <div className="px-5 py-5 flex-shrink-0 space-y-2.5">
+        {pendingEntries.length > 0 ? (
+          <button
+            onClick={onPlaceNewItems}
+            disabled={!!isAddingToOrder}
+            className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+            style={{
+              background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
+              boxShadow:  isAddingToOrder ? "none" : "0 6px 28px rgba(180,83,9,0.50)",
+            }}
+          >
+            {isAddingToOrder ? "Adding to order…" : `Add to Order · ${lkr(newTotal)}`}
+          </button>
+        ) : (
+          <>
+            {!allServed && pendingEntries.length === 0 && (
+              <div
+                className="flex items-center gap-2.5 px-4 py-3 rounded-2xl"
+                style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.22)" }}
+              >
+                <UtensilsCrossed className="w-4 h-4 text-amber-500/70 flex-shrink-0" strokeWidth={2} />
+                <p className="text-[12px] font-semibold" style={{ color: "rgba(217,119,6,0.80)" }}>
+                  {servedCount} of {activeOrderItems.length} item{activeOrderItems.length !== 1 ? "s" : ""} served · Checkout unlocks when all are served
+                </p>
+              </div>
+            )}
+            <button
+              onClick={onCheckout}
+              disabled={!allServed}
+              className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{
+                background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
+                boxShadow:  allServed ? "0 6px 28px rgba(180,83,9,0.50)" : "none",
+              }}
+            >
+              Checkout · {lkr(hasPaidItems ? remainingTotal : grandTotal)}
+            </button>
+            <button
+              onClick={onOrderMore}
+              className="w-full py-3 rounded-2xl text-[13px] font-semibold active:scale-[0.98] transition-all"
+              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.45)" }}
+            >
+              Add More Items
+            </button>
+          </>
+        )}
+        <button
+          onClick={onClose}
+          className="w-full py-2 text-[12px] font-semibold"
+          style={{ color: "rgba(255,255,255,0.28)" }}
+        >
+          Continue Browsing
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+function CancelledScreen({ onClose, selfCancelled }: { onClose: () => void; selfCancelled?: boolean }) {
+  const { resetOrder } = useCartStore();
+
+  function handleNewOrder() {
+    resetOrder();
+    onClose();
+  }
+
+  return (
+    <motion.div
+      key="cancelled"
+      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12"
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.28, ease: "easeOut" }}
+    >
+      <div className="relative flex items-center justify-center">
+        <div
+          className="absolute w-24 h-24 rounded-full"
+          style={{ background: "radial-gradient(circle, rgba(239,68,68,0.18) 0%, transparent 70%)" }}
+        />
+        <motion.div
+          initial={{ scale: 0, rotate: 20 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 360, damping: 22, delay: 0.1 }}
+        >
+          <XCircle className="w-16 h-16 text-red-400" strokeWidth={1.5} />
+        </motion.div>
+      </div>
+
+      <div className="text-center space-y-2">
+        <h3 className="text-[18px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>
+          Order Cancelled
+        </h3>
+        <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+          {selfCancelled
+            ? "All items have been cancelled. Ready to start fresh?"
+            : "Your cancellation was approved by the manager"}
+        </p>
+      </div>
+
+      <div className="w-full space-y-3">
+        <button
+          onClick={handleNewOrder}
+          className="w-full py-3.5 rounded-2xl text-[14px] font-black text-white active:scale-[0.98] transition-all"
+          style={{
+            background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
+            boxShadow:  "0 6px 28px rgba(180,83,9,0.40)",
+          }}
+        >
+          Place a New Order
+        </button>
+        <button
+          onClick={onClose}
+          className="w-full py-2 text-[12px] font-semibold"
+          style={{ color: "rgba(255,255,255,0.30)" }}
+        >
+          Close
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── SessionEndedScreen ────────────────────────────────────────────────────────
+
+function SessionEndedScreen({ onClose }: { onClose: () => void }) {
+  return (
+    <motion.div
+      key="session-ended"
+      className="flex flex-col items-center justify-center flex-1 gap-7 px-8 py-12"
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.92 }}
+      transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {/* Scanning animation */}
+      <div className="relative flex items-center justify-center">
+        <div
+          className="absolute w-36 h-36 rounded-3xl"
+          style={{ background: "radial-gradient(circle, rgba(251,191,36,0.10) 0%, transparent 70%)" }}
+        />
+        <div
+          className="relative w-24 h-24 rounded-3xl flex items-center justify-center"
+          style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.22)" }}
+        >
+          <QrCode className="w-12 h-12" style={{ color: "rgba(251,191,36,0.55)" }} strokeWidth={1.5} />
+          <motion.div
+            className="absolute left-2 right-2"
+            style={{ height: 2, background: "linear-gradient(90deg, transparent, rgba(251,191,36,0.90), transparent)" }}
+            animate={{ top: ["20%", "80%", "20%"] }}
+            transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity }}
+          />
+        </div>
+      </div>
+
+      <div className="text-center space-y-2.5">
+        <div
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full mb-2"
+          style={{ background: "rgba(251,191,36,0.10)", border: "1px solid rgba(251,191,36,0.22)" }}
+        >
+          <ScanLine className="w-3 h-3 text-amber-400" strokeWidth={2} />
+          <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">Session Ended</span>
+        </div>
+        <h3 className="text-[20px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+          Want to order again?
+        </h3>
+        <p className="text-[13px] leading-relaxed" style={{ color: "rgba(255,255,255,0.38)" }}>
+          Scan the QR code on your table<br />to start a new session.
+        </p>
+      </div>
+
+      <button
+        onClick={onClose}
+        className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all"
+        style={{
+          background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
+          boxShadow:  "0 6px 28px rgba(180,83,9,0.40)",
+        }}
+      >
+        Close
+      </button>
+    </motion.div>
+  );
+}
+
+// ── CartModal ─────────────────────────────────────────────────────────────────
+
+interface CartModalProps {
+  open:    boolean;
+  origin:  string;
+  socket:  Socket | null;
+  onClose: () => void;
+  // Group order
+  groupEntries?:          CartEntry[];
+  groupMemberCount?:      number;
+  onGroupInc?:            (itemId: number, addedBy?: string) => void;
+  onGroupDec?:            (itemId: number, addedBy?: string) => void;
+  onGroupRemove?:         (itemId: number, addedBy?: string) => void;
+  onGroupCartClear?:      () => void;
+  onGroupOrderConfirmed?: (payload: OrderConfirmedPayload) => void;
+  onGroupItemsAdded?:     (orderItems: OrderItemStatus[]) => void;
+  onGroupItemCancelled?:  (orderItemId: number, menuItemId: number, guestNickname: string, remainingQuantity: number) => void;
+  onBeforePlaceOrder?:    () => void;
+  groupOrderingBy?:       string | null;
+  onSessionEnd?:          () => void;
+}
+
+export default function CartModal({
+  open, origin, socket, onClose,
+  groupEntries, groupMemberCount,
+  onGroupInc, onGroupDec, onGroupRemove, onGroupCartClear, onGroupOrderConfirmed,
+  onGroupItemsAdded, onGroupItemCancelled, onBeforePlaceOrder, groupOrderingBy, onSessionEnd,
+}: CartModalProps) {
+  const {
+    orderStatus, orderId, guestToken, guestNickname, entries, tableNumber,
+    confirmedEntries, orderItems, placeOrder, confirmOrder,
+    setOrderStatus, updateItemStatus, setOrderItems, appendConfirmedItems,
+    processAddedItems, removeOrderItem, partialCancelOrderItem, endSession,
+  } = useCartStore();
+  const settings                               = useStoreSettings();
+  const [cancelError,        setCancelError]        = useState<string | null>(null);
+  const [isMobile,           setIsMobile]           = useState(false);
+  const [isAddingToOrder,    setIsAddingToOrder]     = useState(false);
+  const [isExpress,          setIsExpress]           = useState(false);
+  const [showExpressDialog,  setShowExpressDialog]   = useState(false);
+  const [counterPaymentId,   setCounterPaymentId]    = useState<number | null>(null);
+  const [splitType,          setSplitType]           = useState<SplitType>("FULL");
+  const [sessionEnded,       setSessionEnded]        = useState(false);
+
+  // Stable refs for group callbacks — never enter the socket useEffect dep array
+  const onGroupCartClearRef       = useRef(onGroupCartClear);
+  const onGroupOrderConfirmedRef  = useRef(onGroupOrderConfirmed);
+  const onGroupItemsAddedRef      = useRef(onGroupItemsAdded);
+  const onGroupItemCancelledRef   = useRef(onGroupItemCancelled);
+  // Snapshot of the group cart captured at the moment "Add to Order" is clicked,
+  // so onItemsAdded can use it regardless of how groupEntries changes afterwards.
+  const pendingGroupEntriesRef    = useRef<CartEntry[]>([]);
+  useEffect(() => {
+    onGroupCartClearRef.current      = onGroupCartClear;
+    onGroupOrderConfirmedRef.current = onGroupOrderConfirmed;
+    onGroupItemsAddedRef.current     = onGroupItemsAdded;
+    onGroupItemCancelledRef.current  = onGroupItemCancelled;
+  });
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 640);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  function handleClose() {
+    if (sessionEnded) {
+      endSession();
+      setSplitType("FULL");
+      setSessionEnded(false);
+      if (onSessionEnd) { onSessionEnd(); } else { onClose(); }
+      return;
+    }
+    setIsExpress(false);
+    setShowExpressDialog(false);
+    onClose();
+  }
+
+  function handleSessionEndClose() {
+    endSession();
+    setSplitType("FULL");
+    setSessionEnded(false);
+    if (onSessionEnd) { onSessionEnd(); } else { onClose(); }
+  }
+
+  function handleFeedbackDone(feedback: FeedbackData | null) {
+    if (feedback && feedback.rating > 0 && orderId) {
+      fetch("/api/v1/feedback", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({
+          rating:      feedback.rating,
+          comment:     feedback.comment,
+          orderId,
+          tableNumber,
+          nickname:    guestNickname,
+        }),
+      }).catch(() => {}); // fire-and-forget
+    }
+    setSessionEnded(true);
+  }
+
+  // Join the order tracking room whenever the cart is opened with a confirmed order.
+  // Also re-joins on socket reconnect (backend restart loses room membership).
+  useEffect(() => {
+    if (!socket || !open || orderStatus !== "confirmed" || !orderId) return;
+    socket.emit("order:track", { orderId });
+
+    const onReconnect = () => {
+      const { orderId: oid, orderStatus: st } = useCartStore.getState();
+      if (oid && st === "confirmed") socket.emit("order:track", { orderId: oid });
+    };
+    socket.on("connect", onReconnect);
+    return () => { socket.off("connect", onReconnect); };
+  }, [socket, open, orderStatus, orderId]);
+
+  // Wire up all socket responses
+  useEffect(() => {
+    if (!socket) return;
+
+    const onConfirmed      = (payload: OrderConfirmedPayload) => {
+      confirmOrder(payload);
+      // Broadcast to all table members BEFORE clearing the cart (snapshot still valid)
+      onGroupOrderConfirmedRef.current?.(payload);
+      onGroupCartClearRef.current?.();
+    };
+    const onCancelApproved = () => setOrderStatus("cancelled");
+    const onCancelRejected = (data: { message: string }) => setCancelError(data.message);
+
+    // Chef changed an item's status → update the per-item badge
+    const onItemUpdated = ({ itemId, status }: { itemId: number; status: string }) =>
+      updateItemStatus(itemId, status);
+
+    // Our own cancel_item was confirmed.
+    // remainingQuantity > 0 → partial cancel (decrement qty only)
+    // remainingQuantity === 0 → full cancel (remove the row entirely)
+    const onItemCancelled = ({ itemId, remainingQuantity }: { itemId: number; remainingQuantity: number }) => {
+      // Capture target BEFORE the store update removes it from orderItems
+      const target = useCartStore.getState().orderItems.find((oi) => oi.orderItemId === itemId);
+
+      if (remainingQuantity > 0) {
+        partialCancelOrderItem(itemId, remainingQuantity);
+      } else {
+        removeOrderItem(itemId);
+      }
+
+      // Broadcast to other table members so their confirmed screens update too
+      if (target) {
+        onGroupItemCancelledRef.current?.(
+          itemId,
+          target.menuItemId,
+          target.guestNickname ?? "",
+          remainingQuantity,
+        );
+      }
+    };
+
+    // New items were appended (or merged) to the existing order
+    const onItemsAdded = ({ items }: { orderId: number; items: OrderItemStatus[] }) => {
+      setIsAddingToOrder(false);
+      processAddedItems(pendingGroupEntriesRef.current, items);
+      pendingGroupEntriesRef.current = [];
+      onGroupItemsAddedRef.current?.(items); // broadcast to other table members BEFORE clearing
+      onGroupCartClearRef.current?.();
+    };
+
+    // Rejected item cancel attempt
+    const onCancelItemRejected = (data: { message?: string }) =>
+      setCancelError(data.message ?? "Could not cancel that item.");
+
+    // Failed to add items to existing order
+    const onAddToOrderRejected = (data: { message?: string }) => {
+      setIsAddingToOrder(false);
+      setCancelError(data.message ?? "Could not add items. Please try again.");
+    };
+
+    // Re-hydrate item statuses after joining the tracking room (handles page refresh)
+    const onTrackingStarted = ({ items }: { items: OrderItemStatus[] }) =>
+      setOrderItems(items);
+
+    // Payment events
+    const onPaymentConfirmed = ({ payerNickname, splitType: paidSplitType }: { payerNickname: string; splitType: string }) => {
+      const myNickname = useCartStore.getState().guestNickname;
+      if (paidSplitType === "FULL" || payerNickname === myNickname) {
+        // Full bill paid, or I am the payer — go to paid screen
+        setOrderStatus("paid");
+        onGroupCartClearRef.current?.();
+      } else {
+        // A peer paid their items — highlight them as paid; I stay on ConfirmedScreen
+        useCartStore.getState().markItemsPaidByNickname(payerNickname);
+      }
+    };
+    const onPaymentFailed    = () => {
+      setOrderStatus("checkout");
+      setCancelError("Payment failed. Please try again.");
+    };
+    const onSessionEnded = () => {
+      // All items across the table are now paid. If this customer hasn't already
+      // reached PaidScreen (e.g. they paid via "My Items" and the last peer just paid),
+      // jump straight to SessionEndedScreen so they can't return to the menu.
+      const { orderStatus: currentStatus } = useCartStore.getState();
+      if (currentStatus !== "paid" && currentStatus !== "idle") {
+        setSessionEnded(true);
+      }
+    };
+
+    socket.on("order_confirmed",        onConfirmed);
+    socket.on("order_cancelled",        onCancelApproved);
+    socket.on("cancel_rejected",        onCancelRejected);
+    socket.on("order:item_updated",     onItemUpdated);
+    socket.on("item_cancelled",         onItemCancelled);
+    socket.on("items_added",            onItemsAdded);
+    socket.on("cancel_item_rejected",   onCancelItemRejected);
+    socket.on("add_to_order_rejected",  onAddToOrderRejected);
+    socket.on("order:tracking_started", onTrackingStarted);
+    socket.on("payment:confirmed",      onPaymentConfirmed);
+    socket.on("payment:failed",         onPaymentFailed);
+    socket.on("session:ended",          onSessionEnded);
+
+    return () => {
+      socket.off("order_confirmed",        onConfirmed);
+      socket.off("order_cancelled",        onCancelApproved);
+      socket.off("cancel_rejected",        onCancelRejected);
+      socket.off("order:item_updated",     onItemUpdated);
+      socket.off("item_cancelled",         onItemCancelled);
+      socket.off("items_added",            onItemsAdded);
+      socket.off("cancel_item_rejected",   onCancelItemRejected);
+      socket.off("add_to_order_rejected",  onAddToOrderRejected);
+      socket.off("order:tracking_started", onTrackingStarted);
+      socket.off("payment:confirmed",      onPaymentConfirmed);
+      socket.off("payment:failed",         onPaymentFailed);
+      socket.off("session:ended",          onSessionEnded);
+    };
+  }, [socket, confirmOrder, setOrderStatus, updateItemStatus, setOrderItems, appendConfirmedItems, processAddedItems, removeOrderItem, partialCancelOrderItem]);
+
+  // Lock body scroll while modal is open
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [open]);
+
+  function handlePlaceOrder(expressOverride?: boolean) {
+    if (!socket) return;
+    const express = expressOverride ?? isExpress;
+
+    // Signal other table members that an order is being placed
+    onBeforePlaceOrder?.();
+
+    if (groupEntries && groupEntries.length > 0) {
+      // Keep per-person entries intact — addedBy flows through to guestNickname in DB
+      useCartStore.setState({ entries: [...groupEntries] });
+    }
+
+    placeOrder(socket, express);
+  }
+
+  function handleCancelItem(orderItemId: number) {
+    if (!socket || !orderId || !guestToken) return;
+    // Always cancel 1 unit — the UI shows a [-] button so the customer clicks once per unit.
+    // guestNickname is sent for ownership verification: in a group order the guestToken stored
+    // on each OrderItem is the placer's token (not each member's), so guestNickname is the
+    // correct per-person identifier on the backend.
+    socket.emit("cancel_item", { itemId: orderItemId, orderId, guestToken, guestNickname, quantity: 1 });
+  }
+
+  function handlePlaceNewItems() {
+    if (!socket || isAddingToOrder) return;
+    const cartLen = groupEntries ? groupEntries.length : entries.length;
+    if (cartLen === 0) return;
+    // Snapshot the group cart now — onItemsAdded uses this to look up full item data
+    pendingGroupEntriesRef.current = [...(groupEntries ?? [])];
+    setIsAddingToOrder(true);
+    // Inherit express from the original order so add-to-order items join the same express queue
+    const inheritExpress = orderItems.some((oi: OrderItemStatus) => oi.isExpress === true);
+    handlePlaceOrder(inheritExpress);
+  }
+
+  function handleOrderMore() {
+    onClose(); // customer goes back to browse the menu and add items
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          {/* Glassmorphic backdrop */}
+          <motion.div
+            className="fixed inset-0 z-40"
+            style={{
+              background:           "rgba(0,0,0,0.55)",
+              backdropFilter:       "blur(14px)",
+              WebkitBackdropFilter: "blur(14px)",
+            }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            onClick={handleClose}
+          />
+
+          {/* Modal — bottom sheet on mobile, centered dialog on desktop */}
+          <motion.div
+            className="fixed z-50 flex flex-col overflow-hidden"
+            style={isMobile ? {
+              bottom:       0,
+              left:         0,
+              right:        0,
+              width:        "100%",
+              height:       "92dvh",
+              borderRadius: "24px 24px 0 0",
+              background:   "rgba(11,10,8,0.97)",
+              borderTop:    "1px solid rgba(255,255,255,0.09)",
+              borderLeft:   "1px solid rgba(255,255,255,0.09)",
+              borderRight:  "1px solid rgba(255,255,255,0.09)",
+              borderBottom: "none",
+              boxShadow:    "0 -24px 80px rgba(0,0,0,0.70)",
+            } : {
+              top:             "50%",
+              left:            "50%",
+              x:               "-50%",
+              y:               "-50%",
+              width:           "min(460px, calc(100vw - 32px))",
+              height:          "min(84dvh, calc(100dvh - 48px))",
+              maxHeight:       "min(84dvh, calc(100dvh - 48px))",
+              borderRadius:    "24px",
+              transformOrigin: origin,
+              background:      "rgba(11,10,8,0.97)",
+              border:          "1px solid rgba(255,255,255,0.09)",
+              boxShadow:       "0 40px 100px rgba(0,0,0,0.80), 0 0 0 0.5px rgba(255,255,255,0.04) inset",
+            }}
+            initial={isMobile ? { y: "100%" }  : { scale: 0.1, opacity: 0 }}
+            animate={isMobile ? { y: 0 }        : { scale: 1,   opacity: 1 }}
+            exit={isMobile    ? { y: "100%" }   : { scale: 0.1, opacity: 0 }}
+            transition={isMobile
+              ? { type: "spring", stiffness: 320, damping: 34 }
+              : { type: "spring", stiffness: 300, damping: 25 }
+            }
+          >
+            {/* Gold gradient top rule */}
+            <div
+              className="absolute top-0 inset-x-0 h-px pointer-events-none z-10"
+              style={{
+                background:
+                  "linear-gradient(90deg, transparent 0%, rgba(217,119,6,0.35) 20%, rgba(251,191,36,0.65) 50%, rgba(217,119,6,0.35) 80%, transparent 100%)",
+              }}
+            />
+
+            {/* Drag handle — mobile only */}
+            {isMobile && (
+              <div
+                className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full pointer-events-none z-10"
+                style={{ background: "rgba(255,255,255,0.20)" }}
+              />
+            )}
+
+            {/* Screen router — AnimatePresence drives transitions between states */}
+            <AnimatePresence mode="wait">
+              {orderStatus === "idle" && (
+                <CartScreen
+                  key="cart"
+                  onClose={handleClose}
+                  onPlace={() => handlePlaceOrder()}
+                  groupEntries={groupEntries}
+                  onGroupInc={onGroupInc}
+                  onGroupDec={onGroupDec}
+                  onGroupRemove={onGroupRemove}
+                  groupOrderingBy={groupOrderingBy}
+                  isExpress={isExpress}
+                  onToggleExpress={setIsExpress}
+                  showExpressDialog={showExpressDialog}
+                  setShowExpressDialog={setShowExpressDialog}
+                  settings={settings}
+                />
+              )}
+              {orderStatus === "pending_confirmation" && (
+                <PendingScreen key="pending" />
+              )}
+              {orderStatus === "confirmed" && (
+                <ConfirmedScreen
+                  key="confirmed"
+                  onClose={handleClose}
+                  cancelError={cancelError}
+                  onClearCancelError={() => setCancelError(null)}
+                  onCancelItem={handleCancelItem}
+                  onOrderMore={handleOrderMore}
+                  onPlaceNewItems={handlePlaceNewItems}
+                  onCheckout={() => setOrderStatus("checkout")}
+                  groupEntries={groupEntries}
+                  isAddingToOrder={isAddingToOrder}
+                  settings={settings}
+                />
+              )}
+              {orderStatus === "checkout" && orderId && (
+                <CheckoutScreen
+                  key="checkout"
+                  onBack={() => setOrderStatus("confirmed")}
+                  onCounterRequested={(paymentId) => {
+                    setCounterPaymentId(paymentId);
+                    setOrderStatus("payment_processing");
+                  }}
+                  onProcessing={() => setOrderStatus("payment_processing")}
+                  onPaymentComplete={() => setOrderStatus("paid")}
+                  confirmedEntries={confirmedEntries}
+                  orderItems={orderItems}
+                  orderId={orderId}
+                  guestToken={guestToken}
+                  guestNickname={guestNickname}
+                  tableNumber={tableNumber}
+                  isExpress={isExpress}
+                  settings={settings}
+                  isGroupOrder={(groupMemberCount ?? 1) > 1}
+                  memberCount={groupMemberCount ?? 1}
+                  onSplitTypeChange={setSplitType}
+                />
+              )}
+              {orderStatus === "payment_processing" && (
+                counterPaymentId !== null ? (
+                  <WaitingForWaiterScreen
+                    key="waiting"
+                    onCancel={() => {
+                      setCounterPaymentId(null);
+                      setOrderStatus("checkout");
+                    }}
+                  />
+                ) : (
+                  <PendingScreen key="payment-processing" />
+                )
+              )}
+              {orderStatus === "paid" && orderId && !sessionEnded && (() => {
+                const isGroupOrder      = (groupMemberCount ?? 1) > 1;
+                // Derive express from orderItems (server-authoritative) so the receipt
+                // is correct even if CartModal's local isExpress toggle was never set
+                const expressForReceipt = isExpress || orderItems.some((oi) => oi.isExpress);
+                const guestBills        = buildGuestBills(confirmedEntries, settings, expressForReceipt, guestNickname);
+                const myBill            = guestBills.find((b) => b.nickname === guestNickname) ?? guestBills[0];
+                return (
+                  <PaidScreen
+                    key="paid"
+                    orderId={orderId}
+                    tableNumber={tableNumber}
+                    confirmedEntries={confirmedEntries}
+                    settings={settings}
+                    isExpress={expressForReceipt}
+                    guestNickname={guestNickname}
+                    isGroupOrder={isGroupOrder}
+                    splitType={splitType}
+                    myBill={myBill}
+                    onDone={handleFeedbackDone}
+                  />
+                );
+              })()}
+              {sessionEnded && (
+                <SessionEndedScreen
+                  key="session-ended"
+                  onClose={handleSessionEndClose}
+                />
+              )}
+              {(orderStatus === "cancelled" || orderStatus === "self_cancelled") && (
+                <CancelledScreen
+                  key="cancelled"
+                  onClose={handleClose}
+                  selfCancelled={orderStatus === "self_cancelled"}
+                />
+              )}
+            </AnimatePresence>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}

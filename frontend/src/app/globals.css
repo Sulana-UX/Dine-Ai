@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/* ── Class-based dark mode (Tailwind v4) ─────────────────────────────────────
+   dark: utilities fire whenever an ancestor has the .dark class.
+   ThemeProvider sets/removes it on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Semantic color tokens ───────────────────────────────────────────────────
+   Define once here; override in .dark. Every component references these
+   variables instead of hardcoding light-only colors.
+
+   WCAG contrast targets on their paired surface:
+     --dm-text       : ≥ 7:1  on --dm-surface   (AAA)
+     --dm-text-sub   : ≥ 4.5:1 on --dm-surface  (AA)
+     --dm-text-muted : ≥ 3:1  on --dm-surface   (AA large text / UI)
+*/
+:root {
+  --dm-text:        #0f172a; /* slate-900  — headings, primary body  */
+  --dm-text-sub:    #334155; /* slate-700  — labels, body text       */
+  --dm-text-muted:  #94a3b8; /* slate-400  — placeholders, meta      */
+
+  --dm-surface:     #ffffff; /* white      — card face               */
+  --dm-surface-bg:  #f8fafc; /* slate-50   — page bg / input fill    */
+  --dm-border:      #f1f5f9; /* slate-100  — card / input border     */
+
+  --dm-input-focus-ring: rgba(249, 115, 22, 0.10); /* orange-400/10 */
+}
+
+.dark {
+  --dm-text:        #f1f5f9; /* slate-100 */
+  --dm-text-sub:    #cbd5e1; /* slate-300 */
+  --dm-text-muted:  #64748b; /* slate-500 */
+
+  --dm-surface:     #1e293b; /* slate-800 */
+  --dm-surface-bg:  #0f172a; /* slate-900 */
+  --dm-border:      #334155; /* slate-700 */
+}
+
+/* ── Semantic utility classes ────────────────────────────────────────────────
+   Prefer these over raw dark: pairs throughout the codebase.
+
+   TEXT
+     dm-text      → primary heading / important body copy
+     dm-text-sub  → form labels, regular body text
+     dm-muted     → placeholder, timestamps, secondary metadata
+
+   SURFACES
+     dm-card      → card/panel background + border (apply to the wrapper div)
+     dm-input     → form field / search box fill + border + text
+
+   Usage examples:
+     <h1 class="dm-text">Page Title</h1>
+     <p  class="dm-text-sub">Body paragraph</p>
+     <span class="dm-muted">Last updated 2 min ago</span>
+     <div class="dm-card rounded-2xl p-6">…</div>
+     <input class="dm-input rounded-xl px-3 py-2 outline-none" />
+*/
+
+@utility dm-text {
+  color: var(--dm-text);
+}
+
+@utility dm-text-sub {
+  color: var(--dm-text-sub);
+}
+
+@utility dm-muted {
+  color: var(--dm-text-muted);
+}
+
+@utility dm-card {
+  background-color: var(--dm-surface);
+  border-color:     var(--dm-border);
+}
+
+@utility dm-input {
+  background-color: var(--dm-surface-bg);
+  border-color:     var(--dm-border);
+  color:            var(--dm-text-sub);
+}
+
+/* ── Global text baseline ────────────────────────────────────────────────────
+   Sets body text color to the semantic token so all text without an explicit
+   text-* class inherits the correct color in both themes. */
+@layer base {
+  body {
+    color: var(--dm-text);
+  }
+}

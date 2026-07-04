@@ -1,0 +1,1057 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowLeft, CreditCard, Smartphone, UtensilsCrossed, Zap,
+  Loader2, CheckCircle, Clock, Download, ChevronRight, Star, Users,
+} from "lucide-react";
+import type { CartEntry, OrderItemStatus } from "@/store/useCartStore";
+import type { StoreSettings } from "@/hooks/useStoreSettings";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type PaymentMethod = "COUNTER" | "CARD" | "WALLET";
+export type SplitType = "FULL" | "ITEMIZED" | "PROPORTIONAL";
+
+export interface FeedbackData {
+  rating:  number;
+  comment: string;
+}
+
+export interface GuestBill {
+  nickname:      string;
+  entries:       CartEntry[];
+  subtotal:      number;
+  serviceCharge: number;
+  tax:           number;
+  expressFee:    number;
+  total:         number;
+}
+
+declare global {
+  interface Window {
+    payhere?: {
+      onCompleted:  (orderId: string) => void;
+      onDismissed:  () => void;
+      onError:      (error: string) => void;
+      startPayment: (params: Record<string, string | boolean>) => void;
+    };
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+const lkr = (n: number) => `Rs. ${n.toFixed(2)}`;
+
+export function buildGuestBills(
+  confirmedEntries: CartEntry[],
+  settings:         StoreSettings,
+  isExpress:        boolean,
+  guestNickname:    string,
+): GuestBill[] {
+  const map = new Map<string, CartEntry[]>();
+  for (const e of confirmedEntries) {
+    const key = e.addedBy ?? guestNickname ?? "You";
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(e);
+  }
+
+  // Express fee is split equally among the people who actually ordered.
+  // Use map.size (stable — derived from confirmedEntries, never changes when
+  // members disconnect after paying) rather than the live socket member count.
+  const expressFeeEach = isExpress ? settings.expressFee / Math.max(1, map.size) : 0;
+
+  return Array.from(map.entries()).map(([nickname, entries]) => {
+    const subtotal      = entries.reduce((s, e) => s + e.item.price * e.qty, 0);
+    const serviceCharge = subtotal * (settings.serviceCharge / 100);
+    const tax           = subtotal * (settings.taxRate / 100);
+    const expressFee    = expressFeeEach;
+    const total         = subtotal + serviceCharge + tax + expressFee;
+    return { nickname, entries, subtotal, serviceCharge, tax, expressFee, total };
+  });
+}
+
+function wirePayhereCallbacks(
+  onCompleted: (orderId: string) => void,
+  onDismissed: () => void,
+  onError: (error: string) => void,
+) {
+  if (!window.payhere) return;
+  window.payhere.onCompleted = onCompleted;
+  window.payhere.onDismissed = onDismissed;
+  window.payhere.onError = onError;
+}
+
+function loadPayhereScript(): Promise<void> {
+  const src = "https://www.payhere.lk/lib/payhere.js";
+
+  return new Promise((resolve, reject) => {
+    const existing = document.getElementById("payhere-sdk") as HTMLScriptElement | null;
+    if (existing) {
+      if (window.payhere) { resolve(); return; }
+      existing.addEventListener("load",  () => resolve());
+      existing.addEventListener("error", () => reject(new Error("Failed to load PayHere SDK")));
+      return;
+    }
+    if (window.payhere) { resolve(); return; }
+
+    const script    = document.createElement("script");
+    script.id       = "payhere-sdk";
+    script.src      = src;
+    script.onload   = () => resolve();
+    script.onerror  = () => reject(new Error("Failed to load PayHere SDK"));
+    document.head.appendChild(script);
+  });
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+function MethodCard({
+  icon, label, description, selected, onClick,
+}: {
+  icon:        React.ReactNode;
+  label:       string;
+  description: string;
+  selected:    boolean;
+  onClick:     () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all active:scale-[0.98] text-left"
+      style={selected ? {
+        background:  "rgba(251,191,36,0.10)",
+        border:      "1.5px solid rgba(251,191,36,0.45)",
+      } : {
+        background:  "rgba(255,255,255,0.04)",
+        border:      "1.5px solid rgba(255,255,255,0.08)",
+      }}
+    >
+      <div
+        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+        style={{
+          background: selected ? "rgba(251,191,36,0.15)" : "rgba(255,255,255,0.07)",
+        }}
+      >
+        {icon}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-[13px] font-black" style={{ color: selected ? "rgba(251,191,36,0.95)" : "rgba(255,255,255,0.80)" }}>
+          {label}
+        </p>
+        <p className="text-[11px] mt-0.5" style={{ color: "rgba(255,255,255,0.35)" }}>
+          {description}
+        </p>
+      </div>
+      <div
+        className="w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center"
+        style={selected ? {
+          background:  "rgba(251,191,36,0.90)",
+          borderColor: "rgba(251,191,36,0.90)",
+        } : {
+          background:  "transparent",
+          borderColor: "rgba(255,255,255,0.22)",
+        }}
+      >
+        {selected && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
+      </div>
+    </button>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
+
+export default function CheckoutScreen({
+  onBack,
+  onCounterRequested,
+  onProcessing,
+  onPaymentComplete,
+  confirmedEntries,
+  orderItems,
+  orderId,
+  guestToken,
+  guestNickname,
+  tableNumber,
+  isExpress,
+  settings,
+  isGroupOrder,
+  memberCount = 1,
+  onSplitTypeChange,
+}: {
+  onBack:               () => void;
+  onCounterRequested:   (paymentId: number) => void;
+  onProcessing:         () => void;
+  onPaymentComplete:    () => void;
+  confirmedEntries:     CartEntry[];
+  orderItems:           OrderItemStatus[];
+  orderId:              number;
+  guestToken:           string;
+  guestNickname:        string;
+  tableNumber:          string;
+  isExpress:            boolean;
+  settings:             StoreSettings;
+  isGroupOrder:         boolean;
+  memberCount?:         number;
+  onSplitTypeChange?:   (v: SplitType) => void;
+}) {
+  const [method,    setMethod]    = useState<PaymentMethod>("COUNTER");
+  const [splitType, setSplitTypeState] = useState<SplitType>("FULL");
+  function setSplitType(v: SplitType) { setSplitTypeState(v); onSplitTypeChange?.(v); }
+  const [loading,   setLoading]   = useState(false);
+  const [error,     setError]     = useState<string | null>(null);
+
+  // Detect express from orderItems if the prop isn't available
+  const expressActive = isExpress || orderItems.some((i) => i.isExpress);
+
+  const totalSubtotal   = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
+  const serviceCharge   = totalSubtotal * (settings.serviceCharge / 100);
+  const tax             = totalSubtotal * (settings.taxRate / 100);
+  const expressFee      = expressActive ? settings.expressFee : 0;
+  const grandTotal      = totalSubtotal + serviceCharge + tax + expressFee;
+
+  const effectiveMemberCount = Math.max(1, memberCount);
+  const guestBills       = buildGuestBills(confirmedEntries, settings, expressActive, guestNickname);
+  const myBill           = guestBills.find((b) => b.nickname === guestNickname) ?? guestBills[0];
+
+  // Use guestBills as the source of truth: each bill already includes the correct
+  // food + tax + service + equal express share. Sum totals for fully-paid members only.
+  const paidBills = guestBills.filter((bill) => {
+    const theirOis = orderItems.filter((oi) => oi.guestNickname === bill.nickname);
+    return theirOis.length > 0 && theirOis.every((oi) => oi.isPaid);
+  });
+  const alreadyPaid      = paidBills.reduce((sum, bill) => sum + bill.total, 0);
+  const paidMemberCount  = paidBills.length;
+  // Stable denominator: derived from confirmed entries, not live socket count
+  const remainingMemberCount = Math.max(1, guestBills.length - paidMemberCount);
+  const remainingGrandTotal  = Math.max(0, grandTotal - alreadyPaid);
+  const hasAlreadyPaid       = alreadyPaid > 0;
+
+  const amountDue =
+    isGroupOrder && splitType === "ITEMIZED"       ? (myBill?.total ?? remainingGrandTotal)
+    : isGroupOrder && splitType === "PROPORTIONAL" ? remainingGrandTotal / remainingMemberCount
+    : remainingGrandTotal;
+
+  async function handlePay() {
+    setError(null);
+    setLoading(true);
+
+    try {
+      const res  = await fetch("/api/v1/payments/initiate", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({
+          orderId,
+          amount:        amountDue,
+          currency:      "LKR",
+          guestToken,
+          splitType:     isGroupOrder ? splitType : "FULL",
+          paymentMethod: method,
+          guestNickname,
+          tableNumber,
+        }),
+      });
+
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json() as Record<string, unknown>;
+
+      if (method === "COUNTER") {
+        onCounterRequested(data.paymentId as number);
+        return;
+      }
+
+      // Online payment — launch PayHere popup
+      await loadPayhereScript();
+      if (!window.payhere) throw new Error("PayHere SDK not loaded");
+
+      onProcessing(); // transition to payment_processing in parent
+
+      const paymentId = data.paymentId as number;
+
+      wirePayhereCallbacks(
+        () => {
+          // Transition the UI immediately — don't wait for the server round-trip.
+          onPaymentComplete();
+
+          // Notify the backend via the client-confirm endpoint.
+          // This is the primary path in dev/sandbox where the PayHere webhook
+          // can't reach localhost. In production the webhook fires first and
+          // client-confirm is a safe idempotent no-op.
+          fetch(`/api/v1/payments/${paymentId}/client-confirm`, { method: "POST" })
+            .catch(() => {});
+        },
+        () => {
+          // Customer closed the popup without completing — go back to checkout
+          onBack();
+        },
+        () => {
+          setError("Payment failed. Please try again.");
+          setLoading(false);
+          onBack();
+        },
+      );
+
+      window.payhere.startPayment({
+        sandbox:      Boolean(data.sandbox),
+        merchant_id:  String(data.merchant_id),
+        return_url:   window.location.href,
+        cancel_url:   window.location.href,
+        notify_url:   String(data.notify_url),
+        order_id:     String(data.order_id),
+        items:        String(data.items),
+        amount:       String(data.amount),
+        currency:     String(data.currency),
+        hash:         String(data.hash),
+        first_name:   guestNickname || "Guest",
+        last_name:    "",
+        email:        "guest@dineai.lk",
+        phone:        "0000000000",
+        address:      `Table ${tableNumber}`,
+        city:         "N/A",
+        country:      "Sri Lanka",
+        custom_1:     String(data.custom_1),
+        custom_2:     String(data.custom_2),
+      });
+
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <motion.div
+      key="checkout"
+      className="flex flex-col min-h-0"
+      style={{ height: "100%", flex: "1 1 0" }}
+      initial={{ opacity: 0, x: 16 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 16 }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
+    >
+      {/* Header */}
+      <div
+        className="flex items-center gap-3 px-5 pt-5 pb-4 flex-shrink-0"
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+      >
+        <button
+          onClick={onBack}
+          className="w-8 h-8 rounded-xl flex items-center justify-center active:scale-90 transition-transform flex-shrink-0"
+          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.45)" }}
+        >
+          <ArrowLeft className="w-4 h-4" strokeWidth={2} />
+        </button>
+        <div>
+          <h2 className="text-[15px] font-black leading-none" style={{ color: "rgba(255,255,255,0.95)" }}>
+            Checkout
+          </h2>
+          <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.28)" }}>
+            Order #{orderId} · Table {tableNumber}
+          </p>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 min-h-0">
+
+        {/* Bill summary */}
+        <div
+          className="rounded-2xl p-4 space-y-2"
+          style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
+        >
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+            Bill Summary
+          </p>
+          {confirmedEntries.map((e, i) => (
+            <div key={i} className="flex items-center justify-between gap-2">
+              <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+                {e.qty}× {e.item.name}
+                {e.addedBy && <span className="ml-1.5 text-[10px]" style={{ color: "rgba(217,119,6,0.75)" }}>({e.addedBy})</span>}
+              </span>
+              <span className="text-[12px] font-semibold text-amber-400/80 tabular-nums flex-shrink-0">
+                {lkr(e.item.price * e.qty)}
+              </span>
+            </div>
+          ))}
+          <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 8, marginTop: 4 }} className="space-y-1.5">
+            <div className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+              <span>Subtotal</span><span>{lkr(totalSubtotal)}</span>
+            </div>
+            {settings.serviceCharge > 0 && (
+              <div className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+                <span>Service Charge ({settings.serviceCharge}%)</span><span>{lkr(serviceCharge)}</span>
+              </div>
+            )}
+            {settings.taxRate > 0 && (
+              <div className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+                <span>Tax ({settings.taxRate}%)</span><span>{lkr(tax)}</span>
+              </div>
+            )}
+            {expressActive && (
+              <div className="flex justify-between text-[11px]" style={{ color: "rgba(251,191,36,0.65)" }}>
+                <span className="flex items-center gap-1">
+                  <Zap className="w-3 h-3" strokeWidth={2.5} />Express
+                </span>
+                <span>+{lkr(expressFee)}</span>
+              </div>
+            )}
+            {hasAlreadyPaid && (
+              <div className="flex justify-between text-[12px] pt-1" style={{ borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(134,239,172,0.80)" }}>
+                <span>Already paid</span>
+                <span>−{lkr(alreadyPaid)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-[14px] font-black pt-1" style={{ color: "rgba(255,255,255,0.92)", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+              <span>{hasAlreadyPaid ? "Remaining" : "Total"}</span>
+              <span className="text-amber-400">{lkr(hasAlreadyPaid ? remainingGrandTotal : grandTotal)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Split toggle — group orders only */}
+        {isGroupOrder && effectiveMemberCount > 1 && (
+          <div className="space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+              How to Pay
+            </p>
+            {/* 3-way segmented control */}
+            <div
+              className="flex rounded-2xl overflow-hidden"
+              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+            >
+              {([
+                { value: "FULL" as const,         label: "Full Bill" },
+                { value: "ITEMIZED" as const,     label: "My Part" },
+                { value: "PROPORTIONAL" as const, label: "Split ÷" },
+              ]).map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => setSplitType(opt.value)}
+                  className="flex-1 py-2.5 text-[11px] font-black transition-all"
+                  style={splitType === opt.value ? {
+                    background: "rgba(251,191,36,0.15)",
+                    color:      "rgba(251,191,36,0.95)",
+                  } : {
+                    color: "rgba(255,255,255,0.35)",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Per-person breakdown for ITEMIZED */}
+            <AnimatePresence>
+              {splitType === "ITEMIZED" && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden space-y-2"
+                >
+                  {guestBills.map((bill) => (
+                    <div
+                      key={bill.nickname}
+                      className="rounded-2xl p-3.5 space-y-1"
+                      style={{
+                        background: bill.nickname === guestNickname
+                          ? "rgba(251,191,36,0.07)"
+                          : "rgba(255,255,255,0.03)",
+                        border: bill.nickname === guestNickname
+                          ? "1px solid rgba(251,191,36,0.20)"
+                          : "1px solid rgba(255,255,255,0.05)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className="text-[12px] font-black"
+                          style={{ color: bill.nickname === guestNickname ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.65)" }}
+                        >
+                          {bill.nickname}{bill.nickname === guestNickname ? " (You)" : ""}
+                        </span>
+                        <span className="text-[13px] font-black text-amber-400">{lkr(bill.total)}</span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {bill.entries.map((e, i) => (
+                          <div key={i} className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+                            <span>{e.qty}× {e.item.name}</span>
+                            <span>{lkr(e.item.price * e.qty)}</span>
+                          </div>
+                        ))}
+                        {bill.serviceCharge > 0 && (
+                          <div className="flex justify-between text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                            <span>Service charge</span><span>{lkr(bill.serviceCharge)}</span>
+                          </div>
+                        )}
+                        {bill.tax > 0 && (
+                          <div className="flex justify-between text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                            <span>Tax</span><span>{lkr(bill.tax)}</span>
+                          </div>
+                        )}
+                        {bill.expressFee > 0 && (
+                          <div className="flex justify-between text-[10px]" style={{ color: "rgba(251,191,36,0.55)" }}>
+                            <span>Express (share)</span><span>+{lkr(bill.expressFee)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-[10px] text-center" style={{ color: "rgba(255,255,255,0.20)" }}>
+                    You&apos;re paying your share only
+                  </p>
+                </motion.div>
+              )}
+
+              {/* Equal split breakdown */}
+              {splitType === "PROPORTIONAL" && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden"
+                >
+                  <div
+                    className="rounded-2xl p-4 space-y-2"
+                    style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.18)" }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Users className="w-3.5 h-3.5 text-amber-400/70" strokeWidth={2} />
+                      <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(251,191,36,0.60)" }}>
+                        Split Equally · {remainingMemberCount} {remainingMemberCount === 1 ? "Person" : "People"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+                        {lkr(remainingGrandTotal)} ÷ {remainingMemberCount}
+                      </span>
+                      <span className="text-[16px] font-black text-amber-400">
+                        {lkr(remainingGrandTotal / remainingMemberCount)}
+                      </span>
+                    </div>
+                    {hasAlreadyPaid && (
+                      <p className="text-[10px]" style={{ color: "rgba(134,239,172,0.65)" }}>
+                        {paidMemberCount} {paidMemberCount === 1 ? "person has" : "people have"} already paid their share
+                      </p>
+                    )}
+                    <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                      Remaining balance split equally among {remainingMemberCount} {remainingMemberCount === 1 ? "person" : "people"}
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+
+        {/* Payment method */}
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+            Payment Method
+          </p>
+          <MethodCard
+            icon={<UtensilsCrossed className="w-4 h-4" style={{ color: method === "COUNTER" ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.45)" }} strokeWidth={2} />}
+            label="Pay at Counter"
+            description="Cash or card — waiter will come to you"
+            selected={method === "COUNTER"}
+            onClick={() => setMethod("COUNTER")}
+          />
+          <MethodCard
+            icon={<CreditCard className="w-4 h-4" style={{ color: method === "CARD" ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.45)" }} strokeWidth={2} />}
+            label="Card Payment"
+            description="Visa · Mastercard · Amex via PayHere"
+            selected={method === "CARD"}
+            onClick={() => setMethod("CARD")}
+          />
+          <MethodCard
+            icon={<Smartphone className="w-4 h-4" style={{ color: method === "WALLET" ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.45)" }} strokeWidth={2} />}
+            label="Digital Wallet"
+            description="eZCash · mCash · Frimi · iPay"
+            selected={method === "WALLET"}
+            onClick={() => setMethod("WALLET")}
+          />
+        </div>
+
+        {error && (
+          <p className="text-[12px] font-semibold px-4 py-3 rounded-2xl" style={{ background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.25)", color: "rgba(252,165,165,0.90)" }}>
+            {error}
+          </p>
+        )}
+      </div>
+
+      {/* CTA */}
+      <div className="px-5 pb-5 pt-4 flex-shrink-0 space-y-2">
+        <button
+          onClick={handlePay}
+          disabled={loading}
+          className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          style={{
+            background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
+            boxShadow:  loading ? "none" : "0 6px 28px rgba(180,83,9,0.50)",
+          }}
+        >
+          {loading
+            ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
+            : <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
+          }
+          {loading
+            ? "Processing…"
+            : method === "COUNTER"
+              ? "Request Bill"
+              : `Pay ${lkr(amountDue)}`
+          }
+        </button>
+        <p className="text-center text-[10px]" style={{ color: "rgba(255,255,255,0.18)" }}>
+          {method === "COUNTER"
+            ? "Your waiter will come to collect payment"
+            : "Card details are handled securely by PayHere · We never see them"
+          }
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Waiting for waiter screen ─────────────────────────────────────────────────
+
+export function WaitingForWaiterScreen({ onCancel }: { onCancel: () => void }) {
+  return (
+    <motion.div
+      key="waiting"
+      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12"
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.92 }}
+      transition={{ duration: 0.28, ease: "easeOut" }}
+    >
+      <div className="relative flex items-center justify-center">
+        {[0, 1, 2].map((i) => (
+          <motion.div
+            key={i}
+            className="absolute rounded-full border"
+            style={{ width: 64 + i * 32, height: 64 + i * 32, borderColor: `rgba(251,191,36,${0.30 - i * 0.08})` }}
+            animate={{ scale: [1, 1.10, 1], opacity: [0.5, 0.12, 0.5] }}
+            transition={{ duration: 2.0, ease: "easeInOut", repeat: Infinity, delay: i * 0.35 }}
+          />
+        ))}
+        <div
+          className="relative z-10 w-16 h-16 rounded-full flex items-center justify-center"
+          style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.30)" }}
+        >
+          <Clock className="w-7 h-7 text-amber-400" strokeWidth={1.8} />
+        </div>
+      </div>
+      <div className="text-center space-y-2">
+        <h3 className="text-[18px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>
+          Waiting for Waiter
+        </h3>
+        <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+          Your request has been sent · A waiter will come to your table shortly
+        </p>
+      </div>
+      <button
+        onClick={onCancel}
+        className="text-[12px] font-semibold"
+        style={{ color: "rgba(255,255,255,0.28)" }}
+      >
+        Cancel request
+      </button>
+    </motion.div>
+  );
+}
+
+// ── Payment confirmed / session ended screen ──────────────────────────────────
+
+export function PaidScreen({
+  orderId,
+  tableNumber,
+  confirmedEntries,
+  settings,
+  isExpress,
+  guestNickname,
+  isGroupOrder,
+  splitType,
+  myBill,
+  onDone,
+}: {
+  orderId:          number;
+  tableNumber:      string;
+  confirmedEntries: CartEntry[];
+  settings:         StoreSettings;
+  isExpress:        boolean;
+  guestNickname:    string;
+  isGroupOrder:     boolean;
+  splitType:        SplitType;
+  myBill?:          GuestBill;
+  onDone:           (feedback: FeedbackData | null) => void;
+}) {
+  const [feedbackRating,  setFeedbackRating]  = useState(0);
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [downloading,     setDownloading]     = useState(false);
+
+  async function downloadBill() {
+    const el = document.getElementById("dineai-print-bill");
+    if (!el || downloading) return;
+    setDownloading(true);
+    el.style.cssText = "display:flex;flex-direction:column;position:fixed;top:-9999px;left:0;";
+    try {
+      const { default: html2canvas } = await import("html2canvas");
+      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false });
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = `receipt-order-${orderId}.png`;
+      a.click();
+    } finally {
+      el.style.cssText = "display:none;";
+      setDownloading(false);
+    }
+  }
+  const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
+  const serviceCharge = totalSubtotal * (settings.serviceCharge / 100);
+  const tax           = totalSubtotal * (settings.taxRate / 100);
+  const expressFee    = isExpress ? settings.expressFee : 0;
+  const grandTotal    = totalSubtotal + serviceCharge + tax + expressFee;
+
+  const isPersonalBill = isGroupOrder && splitType === "ITEMIZED" && !!myBill;
+  const displayEntries      = isPersonalBill ? myBill!.entries       : confirmedEntries;
+  const displaySubtotal     = isPersonalBill ? myBill!.subtotal      : totalSubtotal;
+  const displayServiceCharge= isPersonalBill ? myBill!.serviceCharge : serviceCharge;
+  const displayTax          = isPersonalBill ? myBill!.tax           : tax;
+  const displayExpressFee   = isPersonalBill ? myBill!.expressFee    : expressFee;
+  const displayTotal        = isPersonalBill ? myBill!.total         : grandTotal;
+
+  const now     = new Date();
+  const dateStr = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <>
+      {/* ── Print-only receipt ─────────────────────────────────────────────── */}
+      <style>{`
+        @media print {
+          @page { margin: 0; size: 80mm auto; }
+          body * { visibility: hidden; }
+          #dineai-print-bill { visibility: visible; display: block !important; position: fixed; inset: 0; overflow: visible; }
+          #dineai-print-bill * { visibility: visible; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+        #dineai-print-bill { display: none; }
+      `}</style>
+
+      {/* ── A4 premium receipt ────────────────────────────────────────────── */}
+      {(() => {
+        const ex = isExpress || displayExpressFee > 0;
+
+        /* colour tokens — gold (express) vs emerald (standard) */
+        const C = ex ? {
+          accent:        "#C9A84C",
+          accentLight:   "#E8D4A0",
+          accentFaint:   "#F5EDD4",
+          headerBg:      "linear-gradient(160deg, #141008 0%, #1F180A 50%, #0C0A06 100%)",
+          headerRule:    "rgba(201,168,76,0.40)",
+          sectionTitle:  "#B8943C",
+          tableHeadBg:   "#1A1308",
+          tableHeadText: "#C9A84C",
+          rowAlt:        "#FDFAF3",
+          rowText:       "#1C1814",
+          rowMuted:      "#9A8060",
+          totalRowBg:    "linear-gradient(90deg, #1A1308, #211A0A)",
+          totalText:     "#C9A84C",
+          divider:       "#E8DABB",
+          footerBg:      "linear-gradient(160deg, #141008 0%, #1F180A 50%, #0C0A06 100%)",
+          footerText:    "#E8D4A0",
+          footerSub:     "#7A6040",
+          logoFilter:    "brightness(0) saturate(100%) invert(72%) sepia(38%) saturate(520%) hue-rotate(5deg)",
+          badgeText:     "#C9A84C",
+        } : {
+          accent:        "#5A8A38",
+          accentLight:   "#FFFFFF",
+          accentFaint:   "#F2F7EE",
+          headerBg:      "linear-gradient(160deg, #243B18 0%, #2D4A1E 50%, #1A2E10 100%)",
+          headerRule:    "rgba(168,204,120,0.40)",
+          sectionTitle:  "#4A7A2E",
+          tableHeadBg:   "#2D4A1E",
+          tableHeadText: "#FFFFFF",
+          rowAlt:        "#F4F8F0",
+          rowText:       "#1A2814",
+          rowMuted:      "#6A8A58",
+          totalRowBg:    "linear-gradient(90deg, #2D4A1E, #3A5828)",
+          totalText:     "#FFFFFF",
+          divider:       "#C8DEB8",
+          footerBg:      "linear-gradient(160deg, #243B18 0%, #2D4A1E 50%, #1A2E10 100%)",
+          footerText:    "#FFFFFF",
+          footerSub:     "rgba(255,255,255,0.60)",
+          logoFilter:    "brightness(0) invert(1)",
+          badgeText:     "#FFFFFF",
+        };
+
+        return (
+          <div
+            id="dineai-print-bill"
+            style={{ fontFamily: "'Georgia', 'Times New Roman', serif", width: "400px", background: "#FFFFFF" }}
+          >
+            {/* ── Header: horizontal logo + brand + receipt no ─────────────────── */}
+            <div style={{ background: C.headerBg, padding: "0", position: "relative", overflow: "hidden" }}>
+              {/* Top shimmer */}
+              <div style={{ height: "3px", background: ex ? "linear-gradient(90deg,transparent,#C9A84C 30%,#F5D87A 50%,#C9A84C 70%,transparent)" : "linear-gradient(90deg,transparent,#6AAE40 30%,#A8CC78 50%,#6AAE40 70%,transparent)" }} />
+
+              {/* Brand row */}
+              <div style={{ display: "flex", alignItems: "center", padding: "16px 20px 12px", gap: "14px" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/aura-logo.png" alt="Aura" style={{ width: "52px", height: "52px", objectFit: "contain", filter: C.logoFilter, flexShrink: 0 }} />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: "20px", fontWeight: "bold", letterSpacing: "6px", color: C.accentLight, lineHeight: 1 }}>AURA</div>
+                  <div style={{ fontSize: "8px", letterSpacing: "3px", color: C.accent, fontWeight: "bold", marginTop: "2px" }}>LUXURY DINING</div>
+                  <div style={{ fontSize: "8px", color: ex ? "rgba(232,212,160,0.40)" : "rgba(255,255,255,0.35)", marginTop: "2px", letterSpacing: "0.5px" }}>Fine Dining · dineai.lk</div>
+                </div>
+                {/* Receipt number badge */}
+                <div style={{ textAlign: "right", flexShrink: 0 }}>
+                  <div style={{ fontSize: "7px", letterSpacing: "1.5px", textTransform: "uppercase", color: C.footerSub, marginBottom: "3px" }}>Receipt</div>
+                  <div style={{ fontSize: "13px", fontWeight: "bold", color: C.accent, fontVariantNumeric: "tabular-nums" }}>#{String(orderId).padStart(6, "0")}</div>
+                  {ex && <div style={{ fontSize: "7px", color: "#C9A84C", marginTop: "4px", letterSpacing: "1px" }}>⚡ EXPRESS</div>}
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div style={{ height: "1px", background: `linear-gradient(90deg,transparent,${C.headerRule} 15%,${C.headerRule} 85%,transparent)`, margin: "0 20px" }} />
+
+              {/* Doc label */}
+              <div style={{ textAlign: "center", padding: "8px 0 12px", fontSize: "11px", fontStyle: "italic", letterSpacing: "4px", color: C.accent, fontWeight: "bold", textTransform: "uppercase" }}>
+                {ex ? "Invoice" : "Receipt"}
+              </div>
+            </div>
+
+            {/* ── Info strip: 4 columns ─────────────────────────────────────────── */}
+            <div style={{ display: "flex", background: ex ? "#FBF8F0" : "#F5F8F2", borderBottom: `1px solid ${C.divider}` }}>
+              {([
+                ["Table",  tableNumber],
+                ["Date",   dateStr],
+                ["Time",   timeStr],
+                ["Type",   isPersonalBill ? "Personal" : isGroupOrder ? "Group" : "Dine-in"],
+              ] as [string,string][]).map(([label, value], i, arr) => (
+                <div key={label} style={{ flex: 1, textAlign: "center", padding: "10px 4px", borderRight: i < arr.length - 1 ? `1px solid ${C.divider}` : "none" }}>
+                  <div style={{ fontSize: "7px", textTransform: "uppercase", letterSpacing: "1px", color: "#AAA", marginBottom: "3px" }}>{label}</div>
+                  <div style={{ fontSize: "11px", fontWeight: "bold", color: "#222" }}>{value}</div>
+                </div>
+              ))}
+            </div>
+            {isPersonalBill && (
+              <div style={{ background: ex ? "#FBF8F0" : "#F5F8F2", padding: "6px 20px", borderBottom: `1px solid ${C.divider}`, fontSize: "10px", color: "#666" }}>
+                Guest: <strong style={{ color: "#222" }}>{guestNickname}</strong>
+              </div>
+            )}
+
+            {/* ── Items table ───────────────────────────────────────────────────── */}
+            <div style={{ padding: "0 16px 0" }}>
+              {/* Header row */}
+              <div style={{ display: "flex", background: C.tableHeadBg, padding: "8px 12px", marginTop: "12px", alignItems: "center", borderRadius: "3px 3px 0 0" }}>
+                {(["#", "Item", "Qty", "Price", "Amount"] as string[]).map((h, i) => (
+                  <div key={h} style={{
+                    fontSize: "7px", fontWeight: "bold", letterSpacing: "1px",
+                    textTransform: "uppercase", color: C.tableHeadText,
+                    ...(i === 0 ? { width: "20px", flexShrink: 0 }
+                       : i === 1 ? { flex: 1 }
+                       : i === 2 ? { width: "30px", textAlign: "center" as const, flexShrink: 0 }
+                       : { width: "76px", textAlign: "right" as const, flexShrink: 0 }),
+                  }}>{h}</div>
+                ))}
+              </div>
+
+              {/* Item rows */}
+              {displayEntries.map((e, i) => (
+                <div key={i} style={{ display: "flex", padding: "9px 12px", alignItems: "center", borderBottom: `1px solid ${C.divider}`, background: i % 2 === 0 ? "#fff" : C.rowAlt }}>
+                  <div style={{ width: "20px", fontSize: "9px", color: C.rowMuted, flexShrink: 0 }}>{i + 1}</div>
+                  <div style={{ flex: 1, fontSize: "11px", color: C.rowText, paddingRight: "8px" }}>
+                    {e.item.name}
+                    {!isPersonalBill && e.addedBy && <span style={{ fontSize: "8px", color: C.rowMuted, marginLeft: "4px" }}>({e.addedBy})</span>}
+                  </div>
+                  <div style={{ width: "30px", fontSize: "10px", color: C.rowText, textAlign: "center", flexShrink: 0 }}>{e.qty}</div>
+                  <div style={{ width: "76px", fontSize: "10px", color: C.rowMuted, textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>Rs. {e.item.price.toFixed(2)}</div>
+                  <div style={{ width: "76px", fontSize: "11px", fontWeight: "bold", color: C.rowText, textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>Rs. {(e.item.price * e.qty).toFixed(2)}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* ── Totals — right-aligned block ─────────────────────────────────── */}
+            <div style={{ display: "flex", justifyContent: "flex-end", padding: "10px 16px 14px" }}>
+              <div style={{ width: "200px" }}>
+                {[
+                  ["Subtotal", `Rs. ${displaySubtotal.toFixed(2)}`, false],
+                  settings.serviceCharge > 0 ? [`Service (${settings.serviceCharge}%)`, `Rs. ${displayServiceCharge.toFixed(2)}`, false] : null,
+                  settings.taxRate > 0       ? [`Tax (${settings.taxRate}%)`,           `Rs. ${displayTax.toFixed(2)}`,           false] : null,
+                  displayExpressFee > 0      ? ["⚡ Express Fee",                        `Rs. ${displayExpressFee.toFixed(2)}`,    true]  : null,
+                ].filter(Boolean).map((row, i) => {
+                  const [label, value, isAccent] = row as [string, string, boolean];
+                  return (
+                    <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", marginBottom: "5px", color: isAccent ? C.accent : "#777" }}>
+                      <span>{label}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{value}</span>
+                    </div>
+                  );
+                })}
+                <div style={{ height: "1px", background: C.divider, margin: "7px 0" }} />
+                <div style={{ background: C.totalRowBg, padding: "9px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", borderRadius: "3px" }}>
+                  <span style={{ fontSize: "8px", fontWeight: "bold", letterSpacing: "1.5px", textTransform: "uppercase", color: "rgba(255,255,255,0.55)" }}>Grand Total</span>
+                  <span style={{ fontSize: "14px", fontWeight: "bold", color: C.totalText, fontVariantNumeric: "tabular-nums" }}>Rs. {displayTotal.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* ── Footer: food image left + thank-you text right ───────────────── */}
+            <div style={{ background: C.footerBg, position: "relative", overflow: "hidden" }}>
+              {/* Top rule */}
+              <div style={{ height: "1px", background: `linear-gradient(90deg,transparent,${C.headerRule} 15%,${C.headerRule} 85%,transparent)` }} />
+
+              <div style={{ display: "flex", alignItems: "center", padding: "14px 20px 18px", gap: "16px" }}>
+                {/* Circular food image */}
+                <div style={{ width: "72px", height: "72px", borderRadius: "50%", border: `2px solid ${C.accent}`, overflow: "hidden", flexShrink: 0 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/Bill.png" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                </div>
+
+                {/* Text */}
+                <div>
+                  <div style={{ fontSize: "14px", fontWeight: "bold", fontStyle: "italic", color: C.footerText, lineHeight: 1.2 }}>Thank You &amp; Come Again</div>
+                  <div style={{ fontSize: "8px", letterSpacing: "2px", textTransform: "uppercase", color: C.footerSub, fontWeight: "bold", marginTop: "5px" }}>
+                    {ex ? "⚡ Aura Priority Experience" : "Aura Fine Dining"}
+                  </div>
+                  <div style={{ fontSize: "8px", color: C.footerSub, marginTop: "3px", letterSpacing: "0.5px" }}>dineai.lk</div>
+                </div>
+              </div>
+
+              {/* Bottom shimmer */}
+              <div style={{ height: "3px", background: ex ? "linear-gradient(90deg,transparent,#C9A84C 30%,#F5D87A 50%,#C9A84C 70%,transparent)" : "linear-gradient(90deg,transparent,#6AAE40 30%,#A8CC78 50%,#6AAE40 70%,transparent)" }} />
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── On-screen paid view ─────────────────────────────────────────────── */}
+      <motion.div
+        key="paid"
+        className="flex flex-col items-center flex-1 gap-6 px-8 pt-10 pb-8 overflow-y-auto min-h-0"
+        initial={{ opacity: 0, scale: 0.92 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.92 }}
+        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <div className="relative flex items-center justify-center">
+          <div
+            className="absolute w-24 h-24 rounded-full"
+            style={{ background: "radial-gradient(circle, rgba(34,197,94,0.18) 0%, transparent 70%)" }}
+          />
+          <motion.div
+            initial={{ scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 360, damping: 22, delay: 0.1 }}
+          >
+            <CheckCircle className="w-16 h-16 text-emerald-400" strokeWidth={1.5} />
+          </motion.div>
+        </div>
+
+        <div className="text-center space-y-1.5">
+          <h3 className="text-[22px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+            Payment Confirmed
+          </h3>
+          <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+            Order #{orderId} · Table {tableNumber}
+          </p>
+          {isPersonalBill && (
+            <p className="text-[10px] font-semibold" style={{ color: "rgba(251,191,36,0.65)" }}>
+              Personal Bill · {guestNickname}
+            </p>
+          )}
+          <div
+            className="inline-block px-4 py-1.5 rounded-xl mt-1"
+            style={{ background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.20)" }}
+          >
+            <span className="text-[15px] font-black text-emerald-400">{lkr(displayTotal)}</span>
+          </div>
+        </div>
+
+        <div className="w-full space-y-2.5">
+          <button
+            onClick={() => void downloadBill()}
+            disabled={downloading}
+            className="w-full py-3.5 rounded-2xl text-[14px] font-black text-white active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+            style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
+          >
+            {downloading
+              ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
+              : <Download className="w-4 h-4" strokeWidth={2} />
+            }
+            {downloading ? "Preparing…" : "Download Receipt"}
+          </button>
+
+          {/* ── Feedback ──────────────────────────────────────────────────── */}
+          <div
+            className="w-full rounded-2xl p-4 space-y-3"
+            style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}
+          >
+            <p className="text-center text-[11px] font-semibold" style={{ color: "rgba(255,255,255,0.38)" }}>
+              How was your experience?
+            </p>
+            <div className="flex justify-center gap-2.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  onClick={() => setFeedbackRating((r) => (r === star ? 0 : star))}
+                  className="active:scale-90 transition-transform"
+                  aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
+                >
+                  <Star
+                    className="w-8 h-8 transition-colors"
+                    strokeWidth={1.5}
+                    style={{
+                      color: star <= feedbackRating ? "#fbbf24" : "rgba(255,255,255,0.18)",
+                      fill:  star <= feedbackRating ? "#fbbf24" : "transparent",
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
+            <AnimatePresence>
+              {feedbackRating > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.18 }}
+                  className="overflow-hidden"
+                >
+                  <textarea
+                    value={feedbackComment}
+                    onChange={(e) => setFeedbackComment(e.target.value)}
+                    placeholder="Leave a comment (optional)…"
+                    maxLength={300}
+                    rows={2}
+                    className="w-full px-4 py-3 rounded-2xl text-[12px] outline-none resize-none"
+                    style={{
+                      background: "rgba(255,255,255,0.05)",
+                      border:     "1px solid rgba(255,255,255,0.10)",
+                      color:      "rgba(255,255,255,0.80)",
+                    }}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <button
+            onClick={() => onDone(feedbackRating > 0 ? { rating: feedbackRating, comment: feedbackComment } : null)}
+            className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all"
+            style={{
+              background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
+              boxShadow:  "0 6px 28px rgba(180,83,9,0.40)",
+            }}
+          >
+            Done · Thank You!
+          </button>
+        </div>
+        <p className="text-center text-[11px]" style={{ color: "rgba(255,255,255,0.18)" }}>
+          Come back soon — we&apos;ll remember your favourites
+        </p>
+      </motion.div>
+    </>
+  );
+}
