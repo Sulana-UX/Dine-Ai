@@ -1,1 +1,0 @@
-{"version":3,"sources":["../../../src/menu/dto/update-availability.dto.ts"],"sourcesContent":["import { IsBoolean } from 'class-validator';\n\nexport class UpdateAvailabilityDto {\n  @IsBoolean()\n  isAvailable: boolean;\n}\n"],"names":["UpdateAvailabilityDto"],"mappings":";;;;+BAEaA;;;eAAAA;;;gCAFa;;;;;;;;;;AAEnB,IAAA,AAAMA,wBAAN,MAAMA;AAGb"}

@@ -1,1 +1,0 @@
-{"version":3,"sources":["../../../src/profile/dto/update-profile-picture.dto.ts"],"sourcesContent":["import { IsString } from 'class-validator';\n\nexport class UpdateProfilePictureDto {\n  @IsString()\n  url: string;\n}\n"],"names":["UpdateProfilePictureDto"],"mappings":";;;;+BAEaA;;;eAAAA;;;gCAFY;;;;;;;;;;AAElB,IAAA,AAAMA,0BAAN,MAAMA;AAGb"}
