@@ -40,7 +40,7 @@ export default function QRCard({ table, hotelName, onUpdate, onDelete }: QRCardP
       // ── QR matrix (pure data, no canvas/DPR involved) ─────────────────────
       const matrix     = await QRCode.create(qrUrl, { errorCorrectionLevel: "H" });
       const numModules = matrix.modules.size;
-      const modData    = matrix.modules.data as Uint8ClampedArray;
+      const modData = matrix.modules.data as unknown as Uint8ClampedArray;
 
       // Integer module size → every fillRect lands on an exact pixel boundary
       const modPx      = Math.max(3, Math.floor(QR_DISPLAY / numModules));
