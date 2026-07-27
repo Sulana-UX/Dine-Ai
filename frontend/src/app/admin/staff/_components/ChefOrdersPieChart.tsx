@@ -144,7 +144,7 @@ export default function ChefOrdersPieChart({ data, isLoading }: ChefOrdersPieCha
               content={(props) => (
                 <CustomTooltip
                   active={props.active}
-                  payload={props.payload as TooltipPayload[] | undefined}
+                  payload={props.payload as unknown as TooltipPayload[] | undefined}
                   total={total}
                 />
               )}
