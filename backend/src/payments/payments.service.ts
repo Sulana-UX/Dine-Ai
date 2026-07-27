@@ -135,6 +135,17 @@ export class PaymentsService {
         body.payment_id,
       );
 
+      // Emitted before session:ended below — clients key off payment:confirmed
+      // to show the receipt/download screen, and must see orderStatus flip to
+      // "paid" before session:ended arrives, or they get bounced straight to
+      // the plain "session ended" screen with no way to download their bill.
+      this.orderEvents.emitPaymentConfirmed(
+        payment.orderId,
+        paymentId,
+        String(payment.guestNickname),
+        payment.splitType,
+      );
+
       if (unpaidCount === 0) {
         await this.paymentsRepo.settlePartialPayments(
           payment.orderId,
@@ -145,12 +156,6 @@ export class PaymentsService {
         this.forecastService.triggerItemRetrainAsync();
       }
 
-      this.orderEvents.emitPaymentConfirmed(
-        payment.orderId,
-        paymentId,
-        String(payment.guestNickname),
-        payment.splitType,
-      );
       this.waiterGateway.notifyAll();
       this.logger.log(
         `Payment #${paymentId} ${newStatus} for order #${payment.orderId}`,
@@ -164,8 +169,24 @@ export class PaymentsService {
     }
   }
 
-  async confirmCounterPayment(paymentId: number): Promise<void> {
+  async confirmCounterPayment(
+    paymentId: number,
+    amountTendered: number,
+  ): Promise<{ changeGiven: number }> {
     const payment = await this.paymentsRepo.findPaymentById(paymentId);
+
+    const amountDue = Number(payment.amount);
+    if (amountTendered < amountDue) {
+      throw new BadRequestException(
+        `Amount tendered (${amountTendered}) is less than the amount due (${amountDue}).`,
+      );
+    }
+    const changeGiven = Math.round((amountTendered - amountDue) * 100) / 100;
+    await this.paymentsRepo.recordCounterAmounts(
+      paymentId,
+      amountTendered,
+      changeGiven,
+    );
 
     await this.markOrderItemsPaid(
       payment.orderId,
@@ -184,6 +205,14 @@ export class PaymentsService {
       'COUNTER',
     );
 
+    // Emitted before session:ended below — see the comment in handlePayhereNotify.
+    this.orderEvents.emitPaymentConfirmed(
+      payment.orderId,
+      paymentId,
+      String(payment.guestNickname),
+      payment.splitType,
+    );
+
     if (unpaidCount === 0) {
       await this.paymentsRepo.settlePartialPayments(payment.orderId, paymentId);
       await this.paymentsRepo.completeSession(payment.orderId);
@@ -191,16 +220,12 @@ export class PaymentsService {
       this.forecastService.triggerItemRetrainAsync();
     }
 
-    this.orderEvents.emitPaymentConfirmed(
-      payment.orderId,
-      paymentId,
-      String(payment.guestNickname),
-      payment.splitType,
-    );
     this.waiterGateway.notifyAll();
     this.logger.log(
       `Counter payment #${paymentId} ${newStatus} for order #${payment.orderId}`,
     );
+
+    return { changeGiven };
   }
 
   async clientConfirmPayment(paymentId: number): Promise<void> {
@@ -225,6 +250,14 @@ export class PaymentsService {
       'CLIENT_SDK',
     );
 
+    // Emitted before session:ended below — see the comment in handlePayhereNotify.
+    this.orderEvents.emitPaymentConfirmed(
+      payment.orderId,
+      paymentId,
+      String(payment.guestNickname),
+      payment.splitType,
+    );
+
     if (unpaidCount === 0) {
       await this.paymentsRepo.settlePartialPayments(payment.orderId, paymentId);
       await this.paymentsRepo.completeSession(payment.orderId);
@@ -232,12 +265,6 @@ export class PaymentsService {
       this.forecastService.triggerItemRetrainAsync();
     }
 
-    this.orderEvents.emitPaymentConfirmed(
-      payment.orderId,
-      paymentId,
-      String(payment.guestNickname),
-      payment.splitType,
-    );
     this.waiterGateway.notifyAll();
     this.logger.log(
       `Client-SDK payment #${paymentId} ${newStatus} for order #${payment.orderId}`,
@@ -251,12 +278,10 @@ export class PaymentsService {
   async getRevenueByDate(dateStr: string) {
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) throw new BadRequestException('Invalid date');
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call
     return await this.paymentsRepo.findPaymentsByDate(date);
   }
 
   async getWeeklyRevenue() {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call
     return await this.paymentsRepo.findWeeklyRevenue();
   }
 

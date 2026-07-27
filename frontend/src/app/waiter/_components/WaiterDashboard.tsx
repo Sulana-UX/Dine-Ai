@@ -117,7 +117,7 @@ export default function WaiterDashboard() {
   const [incomingCall,  setIncomingCall]  = useState<string | null>(null);
   const [billQueue,     setBillQueue]     = useState<BillRequest[]>([]);
 
-  const { respondToCall } = useWaiterSocket({
+  const { respondToCall, respondToBill } = useWaiterSocket({
     onRefresh:      fetchOnce,
     onCall:         (tableNumber) => setIncomingCall(tableNumber),
     onBillRequest:  (req) => setBillQueue((q) => [...q, req]),
@@ -140,8 +140,8 @@ export default function WaiterDashboard() {
   const ackWaiterCall  = useCallback(() => { refresh(); }, [refresh]);
   const requestBill    = useCallback(() => { refresh(); }, [refresh]);
 
-  const confirmCounterPayment = useCallback(async (paymentId: number) => {
-    await waiterService.confirmCounterPayment(paymentId);
+  const confirmCounterPayment = useCallback(async (paymentId: number, amountTendered: number) => {
+    await waiterService.confirmCounterPayment(paymentId, amountTendered);
     void fetchOnce();
   }, [fetchOnce]);
 
@@ -369,6 +369,7 @@ export default function WaiterDashboard() {
       {billQueue.length > 0 && !incomingCall && (
         <BillRequestModal
           request={billQueue[0]}
+          onAcknowledge={() => respondToBill(billQueue[0].tableNumber, billQueue[0].paymentId)}
           onConfirm={confirmCounterPayment}
           onDismiss={() => setBillQueue((q) => q.slice(1))}
         />

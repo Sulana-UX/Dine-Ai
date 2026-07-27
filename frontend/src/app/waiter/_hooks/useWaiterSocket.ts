@@ -25,6 +25,7 @@ interface UseWaiterSocketOptions {
 
 export function useWaiterSocket(options: UseWaiterSocketOptions): {
   respondToCall: (tableNumber: string) => void;
+  respondToBill: (tableNumber: string, paymentId: number) => void;
 } {
   const optionsRef = useRef(options);
   optionsRef.current = options;
@@ -58,6 +59,9 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
     });
 
     socket.on("waiter:bill_requested", (payload: BillRequest) => {
+      const audio = new Audio("/mixkit-happy-bells-notification-937.wav");
+      audio.volume = 0.85;
+      audio.play().catch(() => {});
       optionsRef.current.onBillRequest?.(payload);
     });
 
@@ -70,6 +74,9 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
   return {
     respondToCall: (tableNumber: string) => {
       socketRef.current?.emit("waiter:respond_call", { tableNumber });
+    },
+    respondToBill: (tableNumber: string, paymentId: number) => {
+      socketRef.current?.emit("waiter:respond_bill", { tableNumber, paymentId });
     },
   };
 }

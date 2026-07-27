@@ -979,6 +979,14 @@ interface CartModalProps {
   onBeforePlaceOrder?:    () => void;
   groupOrderingBy?:       string | null;
   onSessionEnd?:          () => void;
+  // Fired when a peer at the table pays the FULL bill on their own phone —
+  // lets the parent surface a "download your bill?" prompt even while this
+  // customer's cart is closed.
+  onTablePaidByOther?:    (payerNickname: string) => void;
+  // Set by the parent after the customer confirms the download prompt so
+  // PaidScreen auto-triggers the receipt download once it mounts.
+  autoDownloadReceipt?:   boolean;
+  onAutoDownloadHandled?: () => void;
 }
 
 export default function CartModal({
@@ -986,6 +994,7 @@ export default function CartModal({
   groupEntries, groupMemberCount,
   onGroupInc, onGroupDec, onGroupRemove, onGroupCartClear, onGroupOrderConfirmed,
   onGroupItemsAdded, onGroupItemCancelled, onBeforePlaceOrder, groupOrderingBy, onSessionEnd,
+  onTablePaidByOther, autoDownloadReceipt, onAutoDownloadHandled,
 }: CartModalProps) {
   const {
     orderStatus, orderId, guestToken, guestNickname, entries, tableNumber,
@@ -1008,6 +1017,7 @@ export default function CartModal({
   const onGroupOrderConfirmedRef  = useRef(onGroupOrderConfirmed);
   const onGroupItemsAddedRef      = useRef(onGroupItemsAdded);
   const onGroupItemCancelledRef   = useRef(onGroupItemCancelled);
+  const onTablePaidByOtherRef     = useRef(onTablePaidByOther);
   // Snapshot of the group cart captured at the moment "Add to Order" is clicked,
   // so onItemsAdded can use it regardless of how groupEntries changes afterwards.
   const pendingGroupEntriesRef    = useRef<CartEntry[]>([]);
@@ -1016,6 +1026,7 @@ export default function CartModal({
     onGroupOrderConfirmedRef.current = onGroupOrderConfirmed;
     onGroupItemsAddedRef.current     = onGroupItemsAdded;
     onGroupItemCancelledRef.current  = onGroupItemCancelled;
+    onTablePaidByOtherRef.current    = onTablePaidByOther;
   });
 
   useEffect(() => {
@@ -1062,10 +1073,13 @@ export default function CartModal({
     setSessionEnded(true);
   }
 
-  // Join the order tracking room whenever the cart is opened with a confirmed order.
-  // Also re-joins on socket reconnect (backend restart loses room membership).
+  // Join the order tracking room as soon as an order is confirmed — NOT gated on
+  // the cart being open, so payment/session events (e.g. a peer paying the full
+  // bill) reach this customer even while they're browsing the menu with the
+  // cart closed. Also re-joins on socket reconnect (backend restart loses room
+  // membership).
   useEffect(() => {
-    if (!socket || !open || orderStatus !== "confirmed" || !orderId) return;
+    if (!socket || orderStatus !== "confirmed" || !orderId) return;
     socket.emit("order:track", { orderId });
 
     const onReconnect = () => {
@@ -1074,7 +1088,7 @@ export default function CartModal({
     };
     socket.on("connect", onReconnect);
     return () => { socket.off("connect", onReconnect); };
-  }, [socket, open, orderStatus, orderId]);
+  }, [socket, orderStatus, orderId]);
 
   // Wire up all socket responses
   useEffect(() => {
@@ -1144,9 +1158,20 @@ export default function CartModal({
     const onPaymentConfirmed = ({ payerNickname, splitType: paidSplitType }: { payerNickname: string; splitType: string }) => {
       const myNickname = useCartStore.getState().guestNickname;
       if (paidSplitType === "FULL" || payerNickname === myNickname) {
-        // Full bill paid, or I am the payer — go to paid screen
+        // Full bill paid, or I am the payer — go to paid screen.
+        // Also clear any sessionEnded flag a same-tick/out-of-order session:ended
+        // event may have already set — otherwise the render guard below
+        // (`orderStatus === "paid" && !sessionEnded`) suppresses PaidScreen and
+        // this guest gets bounced to the bare "session ended" screen with no
+        // way to download their bill.
         setOrderStatus("paid");
+        setSessionEnded(false);
         onGroupCartClearRef.current?.();
+        // A peer paid the whole table's bill on their phone — let them know they
+        // can download their own copy, even if their cart happens to be closed.
+        if (paidSplitType === "FULL" && payerNickname !== myNickname) {
+          onTablePaidByOtherRef.current?.(payerNickname);
+        }
       } else {
         // A peer paid their items — highlight them as paid; I stay on ConfirmedScreen
         useCartStore.getState().markItemsPaidByNickname(payerNickname);
@@ -1408,6 +1433,8 @@ export default function CartModal({
                     splitType={splitType}
                     myBill={myBill}
                     onDone={handleFeedbackDone}
+                    autoDownload={autoDownloadReceipt}
+                    onAutoDownloadHandled={onAutoDownloadHandled}
                   />
                 );
               })()}

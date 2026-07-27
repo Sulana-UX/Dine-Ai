@@ -1,0 +1,697 @@
+<title>DineAI — Deployment Blueprint</title>
+
+<style>
+  :root {
+    --ink:        #0E1826;
+    --paper:      #EEF3F9;
+    --surface:    #FFFFFF;
+    --line:       #1C7FB0;
+    --line-dim:   #B7CCE0;
+    --text:       #16233A;
+    --text-dim:   #5A7189;
+    --flag:       #E06A1C;
+    --flag-soft:  #FBE7D6;
+    --good:       #2A8F62;
+    --good-soft:  #DFF3E9;
+    --critical:   #C4432F;
+    --critical-soft: #FBE1DC;
+    --code-bg:    #0E1826;
+    --code-text:  #DCE8F5;
+    --code-accent:#7FD1FF;
+    --radius:     10px;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+    --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink:        #EDF3FA;
+      --paper:      #0B1420;
+      --surface:    #101B2B;
+      --line:       #6EC1F5;
+      --line-dim:   #2C4258;
+      --text:       #DCE7F4;
+      --text-dim:   #8CA2BC;
+      --flag:       #F5924A;
+      --flag-soft:  #2E2013;
+      --good:       #5FCB98;
+      --good-soft:  #12261C;
+      --critical:   #F0806B;
+      --critical-soft: #2E1712;
+      --code-bg:    #060C15;
+      --code-text:  #D9E7F5;
+      --code-accent:#7FD1FF;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink:        #EDF3FA;
+    --paper:      #0B1420;
+    --surface:    #101B2B;
+    --line:       #6EC1F5;
+    --line-dim:   #2C4258;
+    --text:       #DCE7F4;
+    --text-dim:   #8CA2BC;
+    --flag:       #F5924A;
+    --flag-soft:  #2E2013;
+    --good:       #5FCB98;
+    --good-soft:  #12261C;
+    --critical:   #F0806B;
+    --critical-soft: #2E1712;
+    --code-bg:    #060C15;
+    --code-text:  #D9E7F5;
+    --code-accent:#7FD1FF;
+  }
+  :root[data-theme="light"] {
+    --ink:        #0E1826;
+    --paper:      #EEF3F9;
+    --surface:    #FFFFFF;
+    --line:       #1C7FB0;
+    --line-dim:   #B7CCE0;
+    --text:       #16233A;
+    --text-dim:   #5A7189;
+    --flag:       #E06A1C;
+    --flag-soft:  #FBE7D6;
+    --good:       #2A8F62;
+    --good-soft:  #DFF3E9;
+    --critical:   #C4432F;
+    --critical-soft: #FBE1DC;
+    --code-bg:    #0E1826;
+    --code-text:  #DCE8F5;
+    --code-accent:#7FD1FF;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection { background: var(--line); color: var(--surface); }
+
+  a { color: var(--line); }
+  a:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--line);
+    outline-offset: 2px;
+  }
+
+  .wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 56px 24px 120px;
+  }
+
+  /* ── Header ─────────────────────────────────────────────────────── */
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--line);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 22px;
+    height: 1px;
+    background: var(--line);
+    flex-shrink: 0;
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(28px, 4.4vw, 40px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 14px 0 10px;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+
+  .lede {
+    font-size: 15px;
+    color: var(--text-dim);
+    max-width: 62ch;
+    margin: 0 0 8px;
+  }
+
+  .lede strong { color: var(--text); font-weight: 600; }
+
+  /* ── Architecture diagram ───────────────────────────────────────── */
+
+  .diagram-frame {
+    margin: 40px 0 8px;
+    border: 1px solid var(--line-dim);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 28px 20px 22px;
+    overflow-x: auto;
+  }
+  .diagram-frame svg { display: block; margin: 0 auto; min-width: 640px; }
+  .diagram-caption {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-dim);
+    text-align: center;
+    letter-spacing: 0.04em;
+    margin-top: 14px;
+  }
+
+  /* ── Order-matters callout ──────────────────────────────────────── */
+
+  .callout {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: var(--flag-soft);
+    border: 1px solid color-mix(in srgb, var(--flag) 35%, transparent);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin: 36px 0;
+  }
+  .callout .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--flag);
+    flex-shrink: 0;
+    padding-top: 2px;
+    white-space: nowrap;
+  }
+  .callout p { margin: 0; font-size: 13.5px; color: var(--text); }
+  .callout p + p { margin-top: 8px; }
+
+  /* ── Phases ─────────────────────────────────────────────────────── */
+
+  .phase {
+    margin-top: 56px;
+    padding-top: 40px;
+    border-top: 1px solid var(--line-dim);
+  }
+  .phase:first-of-type { border-top: none; }
+
+  .phase-head {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 6px;
+  }
+  .phase-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .phase h2 {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--ink);
+  }
+  .phase-sub {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin: 0 0 22px 46px;
+  }
+  .phase-body { margin-left: 46px; }
+
+  .phase-body > p { font-size: 14px; margin: 0 0 14px; max-width: 64ch; }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 168px 1fr;
+    gap: 4px 16px;
+    font-size: 13px;
+    padding: 7px 0;
+    border-bottom: 1px dashed var(--line-dim);
+  }
+  .field-row:last-child { border-bottom: none; }
+  .field-row dt {
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+  .field-row dd { margin: 0; }
+  .field-group { margin: 0 0 18px; }
+
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+    padding: 14px 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 0 0 18px;
+  }
+  pre .c { color: var(--code-accent); }
+  code.inline {
+    font-family: var(--mono);
+    font-size: 0.92em;
+    background: color-mix(in srgb, var(--line) 12%, transparent);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  /* ── Env var tables ─────────────────────────────────────────────── */
+
+  .table-wrap { overflow-x: auto; margin: 0 0 18px; }
+  table.env {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 560px;
+    font-size: 12.5px;
+  }
+  table.env th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--text-dim);
+    padding: 0 10px 8px;
+    border-bottom: 1px solid var(--line-dim);
+  }
+  table.env td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line-dim);
+    vertical-align: top;
+  }
+  table.env tr:last-child td { border-bottom: none; }
+  table.env td.key {
+    font-family: var(--mono);
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  table.env td.val { font-family: var(--mono); color: var(--text-dim); }
+  table.env td.note { color: var(--text-dim); }
+
+  .pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill.new    { background: var(--flag-soft);     color: var(--flag); }
+  .pill.ready  { background: var(--good-soft);     color: var(--good); }
+  .pill.secret { background: var(--critical-soft); color: var(--critical); }
+
+  ul.check { list-style: none; margin: 0 0 18px; padding: 0; }
+  ul.check li {
+    position: relative;
+    padding: 5px 0 5px 26px;
+    font-size: 13.5px;
+  }
+  ul.check li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 11px;
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--line);
+    border-radius: 3px;
+  }
+
+  .platform-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--surface);
+    background: var(--ink);
+    padding: 3px 10px 3px 8px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+  }
+
+  /* ── Wiring table (phase 5) ─────────────────────────────────────── */
+
+  table.wiring {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 620px;
+    font-size: 12.5px;
+  }
+  table.wiring th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--text-dim);
+    padding: 0 10px 8px;
+    border-bottom: 1px solid var(--line-dim);
+  }
+  table.wiring td {
+    padding: 10px;
+    border-bottom: 1px solid var(--line-dim);
+  }
+  table.wiring td.svc {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  table.wiring td.key { font-family: var(--mono); white-space: nowrap; }
+
+  /* ── Footer / demo-day checklist ─────────────────────────────────── */
+
+  .demo-box {
+    background: var(--surface);
+    border: 1px solid var(--line-dim);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+  }
+
+  ol.steps {
+    margin: 0;
+    padding-left: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  ol.steps li {
+    counter-increment: step;
+    position: relative;
+    padding: 10px 0 10px 34px;
+    font-size: 13.5px;
+    border-bottom: 1px dashed var(--line-dim);
+  }
+  ol.steps li:last-child { border-bottom: none; }
+  ol.steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 9px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--line);
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  footer.page {
+    margin-top: 64px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line-dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-dim);
+    letter-spacing: 0.03em;
+  }
+
+  @media (max-width: 620px) {
+    .field-row { grid-template-columns: 1fr; }
+    .phase-sub, .phase-body { margin-left: 0; }
+    .phase-head { gap: 12px; }
+  }
+</style>
+
+<div class="wrap">
+
+  <div class="eyebrow">Free-Tier Deployment · University Presentation</div>
+  <h1>DineAI — Deployment Blueprint</h1>
+  <p class="lede">
+    Three services, one repo, zero cost. <strong>Frontend on Vercel, backend and AI service on Render,
+    database already live on Supabase.</strong> Follow the phases in order — steps 2 → 3 → 4 hand a URL
+    to the next one, so doing them out of order means retyping values later.
+  </p>
+
+  <!-- ── Architecture diagram ─────────────────────────────────────── -->
+  <div class="diagram-frame">
+    <svg viewBox="0 0 700 260" width="700" height="260" role="img" aria-label="Architecture diagram: browser talks to Vercel frontend and directly to Render backend over WebSocket; Vercel frontend proxies REST calls to the Render backend and calls the Render AI service directly; the Render backend also calls the Render AI service and the Supabase database.">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--line)"></path>
+        </marker>
+      </defs>
+
+      <!-- connectors -->
+      <line x1="90" y1="60" x2="90" y2="118" stroke="var(--line)" stroke-width="1.4" marker-end="url(#arrow)"></line>
+      <line x1="150" y1="140" x2="272" y2="140" stroke="var(--line)" stroke-width="1.4" marker-end="url(#arrow)"></line>
+      <line x1="410" y1="140" x2="500" y2="140" stroke="var(--line)" stroke-width="1.4" marker-end="url(#arrow)"></line>
+      <line x1="350" y1="162" x2="350" y2="210" stroke="var(--line)" stroke-width="1.4" marker-end="url(#arrow)"></line>
+      <path d="M40,60 C40,190 260,225 335,205" fill="none" stroke="var(--line-dim)" stroke-width="1.4" stroke-dasharray="3 4" marker-end="url(#arrow)"></path>
+
+      <!-- nodes -->
+      <g font-family="var(--mono)">
+        <rect x="40" y="20" width="100" height="40" rx="7" fill="none" stroke="var(--ink)" stroke-width="1.4"></rect>
+        <text x="90" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">Browser</text>
+
+        <rect x="20" y="118" width="130" height="44" rx="7" fill="none" stroke="var(--line)" stroke-width="1.4"></rect>
+        <text x="85" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--line)">Vercel</text>
+        <text x="85" y="151" text-anchor="middle" font-size="9" fill="var(--text-dim)">Next.js frontend</text>
+
+        <rect x="272" y="118" width="138" height="44" rx="7" fill="none" stroke="var(--line)" stroke-width="1.4"></rect>
+        <text x="341" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--line)">Render</text>
+        <text x="341" y="151" text-anchor="middle" font-size="9" fill="var(--text-dim)">NestJS + sockets</text>
+
+        <rect x="500" y="118" width="150" height="44" rx="7" fill="none" stroke="var(--line)" stroke-width="1.4"></rect>
+        <text x="575" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--line)">Render</text>
+        <text x="575" y="151" text-anchor="middle" font-size="9" fill="var(--text-dim)">FastAPI AI service</text>
+
+        <rect x="290" y="210" width="120" height="40" rx="7" fill="none" stroke="var(--good)" stroke-width="1.4"></rect>
+        <text x="350" y="234" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--good)">Supabase</text>
+      </g>
+
+      <text x="212" y="132" text-anchor="middle" font-family="var(--mono)" font-size="8.5" fill="var(--text-dim)">/api/v1 proxy</text>
+      <text x="456" y="132" text-anchor="middle" font-family="var(--mono)" font-size="8.5" fill="var(--text-dim)">recommend · upsell</text>
+      <text x="368" y="185" font-family="var(--mono)" font-size="8.5" fill="var(--text-dim)">Prisma</text>
+      <text x="192" y="220" font-family="var(--mono)" font-size="8.5" fill="var(--text-dim)" text-anchor="middle">WebSocket, direct</text>
+    </svg>
+    <p class="diagram-caption">solid = HTTPS · dashed = WebSocket, bypasses the Vercel proxy</p>
+  </div>
+
+  <div class="callout">
+    <span class="tag">Read first</span>
+    <div>
+      <p><strong>Deploy in this order: AI service → backend → frontend.</strong> Each one needs a URL that
+      only exists once the previous one is live, and the backend needs the frontend's URL too — so you'll
+      set two backend values <em>after</em> phase 4 and redeploy once. That's expected, not a mistake.</p>
+      <p>Every value below marked <span class="pill secret">secret</span> already lives in your local
+      <code class="inline">.env</code> files — copy it in, don't retype it. Nothing here needs a credit card.</p>
+    </div>
+  </div>
+
+  <!-- ── Phase 0 ───────────────────────────────────────────────────── -->
+  <section class="phase">
+    <div class="phase-head">
+      <span class="phase-num">0</span>
+      <h2>Accounts &amp; repo</h2>
+    </div>
+    <p class="phase-sub">Five minutes, one time only.</p>
+    <div class="phase-body">
+      <ul class="check">
+        <li>Push <code class="inline">frontend/</code>, <code class="inline">backend/</code>, and <code class="inline">ai-service/</code> to one GitHub repo — you already have this.</li>
+        <li>Confirm <code class="inline">.env</code> is not committed anywhere in the repo (it isn't — checked, all three are gitignored).</li>
+        <li>Create free accounts at <strong>vercel.com</strong> and <strong>render.com</strong>, signing in with GitHub so repo access is automatic.</li>
+        <li>Have your <strong>Supabase</strong> project dashboard open — you'll copy two connection strings from it.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── Phase 1 ───────────────────────────────────────────────────── -->
+  <section class="phase">
+    <div class="phase-head">
+      <span class="phase-num">1</span>
+      <h2>Database — already live</h2>
+    </div>
+    <p class="phase-sub">Supabase · nothing to deploy, just confirm and wake it</p>
+    <div class="phase-body">
+      <p>Your Postgres instance is already running on Supabase's free tier. The only free-tier gotcha:
+      <strong>the project pauses after ~1 week with no traffic.</strong> If it's been idle, open the
+      Supabase dashboard once before continuing — that alone wakes it.</p>
+      <div class="table-wrap">
+        <table class="env">
+          <tr><th>Value</th><th>Where it comes from</th><th></th></tr>
+          <tr><td class="key">DATABASE_URL</td><td class="val">Supabase → Project Settings → Database → Connection string (pooled)</td><td><span class="pill ready">have it</span></td></tr>
+          <tr><td class="key">DIRECT_URL</td><td class="val">Same page, direct (non-pooled) connection</td><td><span class="pill ready">have it</span></td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Phase 2 ───────────────────────────────────────────────────── -->
+  <section class="phase">
+    <div class="phase-head">
+      <span class="phase-num">2</span>
+      <h2>AI service</h2>
+    </div>
+    <p class="phase-sub">Render → New → Web Service · Python · deploy this one first, it depends on nothing</p>
+    <div class="phase-body">
+      <span class="platform-badge">Render · Python 3</span>
+      <div class="field-group">
+        <div class="field-row"><dt>Root directory</dt><dd><code class="inline">ai-service</code></dd></div>
+        <div class="field-row"><dt>Build command</dt><dd><code class="inline">pip install -r requirements.txt</code></dd></div>
+        <div class="field-row"><dt>Start command</dt><dd><code class="inline">uvicorn main:app --host 0.0.0.0 --port $PORT</code></dd></div>
+        <div class="field-row"><dt>Health check path</dt><dd><code class="inline">/health</code> — already exists in <code class="inline">main.py</code></dd></div>
+        <div class="field-row"><dt>Instance type</dt><dd>Free</dd></div>
+      </div>
+      <div class="table-wrap">
+        <table class="env">
+          <tr><th>Env var</th><th>Value</th><th></th></tr>
+          <tr><td class="key">GEMINI_API_KEY</td><td class="val">from <code class="inline">ai-service/.env</code></td><td><span class="pill secret">secret</span></td></tr>
+        </table>
+      </div>
+      <p>Deploy, then copy the URL Render gives you (looks like <code class="inline">https://dineai-ai.onrender.com</code>) — you'll need it twice in the next phase.</p>
+    </div>
+  </section>
+
+  <!-- ── Phase 3 ───────────────────────────────────────────────────── -->
+  <section class="phase">
+    <div class="phase-head">
+      <span class="phase-num">3</span>
+      <h2>Backend</h2>
+    </div>
+    <p class="phase-sub">Render → New → Web Service · Node · needs a persistent process, not serverless</p>
+    <div class="phase-body">
+      <p>The backend runs six Socket.IO gateways with in-memory session state (group carts, live tables).
+      That only works on a long-running process — <strong>this is why the backend can't go on Vercel</strong>,
+      whose functions are short-lived and stateless.</p>
+      <span class="platform-badge">Render · Node</span>
+      <div class="field-group">
+        <div class="field-row"><dt>Root directory</dt><dd><code class="inline">backend</code></dd></div>
+        <div class="field-row"><dt>Build command</dt><dd><code class="inline">npm install &amp;&amp; npx prisma generate &amp;&amp; npm run build</code></dd></div>
+        <div class="field-row"><dt>Start command</dt><dd><code class="inline">npm run start:prod</code></dd></div>
+        <div class="field-row"><dt>Health check path</dt><dd><code class="inline">/api/v1/health</code> — just added, doesn't touch the DB</dd></div>
+        <div class="field-row"><dt>Instance type</dt><dd>Free</dd></div>
+      </div>
+      <p>Leave <code class="inline">PORT</code> alone — Render injects it, and <code class="inline">main.ts</code> already reads <code class="inline">process.env.PORT ?? 3001</code>.</p>
+      <div class="table-wrap">
+        <table class="env">
+          <tr><th>Env var</th><th>Value</th><th></th></tr>
+          <tr><td class="key">NODE_ENV</td><td class="val">production</td><td></td></tr>
+          <tr><td class="key">DATABASE_URL</td><td class="val">from phase 1</td><td><span class="pill ready">have it</span></td></tr>
+          <tr><td class="key">DIRECT_URL</td><td class="val">from phase 1</td><td><span class="pill ready">have it</span></td></tr>
+          <tr><td class="key">JWT_SECRET</td><td class="val">generate fresh — don't reuse the dev one</td><td><span class="pill new">new</span></td></tr>
+          <tr><td class="key">JWT_EXPIRES_IN</td><td class="val">7d</td><td></td></tr>
+          <tr><td class="key">FRONTEND_URL</td><td class="val">placeholder for now, e.g. <code class="inline">http://localhost:3000</code></td><td><span class="pill new">revisit in phase 5</span></td></tr>
+          <tr><td class="key">BACKEND_PUBLIC_URL</td><td class="val">placeholder for now</td><td><span class="pill new">revisit in phase 5</span></td></tr>
+          <tr><td class="key">AI_SERVICE_URL</td><td class="val">the Render URL from phase 2</td><td><span class="pill ready">have it</span></td></tr>
+          <tr><td class="key">SMTP_HOST / PORT / SECURE / USER / PASS / FROM</td><td class="val">from your <code class="inline">.env</code>, unchanged</td><td><span class="pill secret">secret</span></td></tr>
+          <tr><td class="key">CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET</td><td class="val">from your <code class="inline">.env</code>, unchanged</td><td><span class="pill secret">secret</span></td></tr>
+          <tr><td class="key">AURA_LOGO_URL</td><td class="val">from your <code class="inline">.env</code>, unchanged</td><td><span class="pill ready">have it</span></td></tr>
+          <tr><td class="key">WEATHER_API_KEY</td><td class="val">from your <code class="inline">.env</code>, unchanged</td><td><span class="pill secret">secret</span></td></tr>
+          <tr><td class="key">CALENDARIFIC_API_KEY</td><td class="val">from your <code class="inline">.env</code>, unchanged</td><td><span class="pill secret">secret</span></td></tr>
+          <tr><td class="key">PAYHERE_MERCHANT_ID / SECRET</td><td class="val">from your <code class="inline">.env</code>, unchanged</td><td><span class="pill secret">secret</span></td></tr>
+          <tr><td class="key">PAYHERE_MODE</td><td class="val">sandbox — keep it. Going live needs PayHere business verification, not worth it for a demo</td><td></td></tr>
+        </table>
+      </div>
+      <p>Deploy, then copy this URL too (e.g. <code class="inline">https://dineai-backend.onrender.com</code>).</p>
+    </div>
+  </section>
+
+  <!-- ── Phase 4 ───────────────────────────────────────────────────── -->
+  <section class="phase">
+    <div class="phase-head">
+      <span class="phase-num">4</span>
+      <h2>Frontend</h2>
+    </div>
+    <p class="phase-sub">Vercel → Add New → Project · Next.js is auto-detected</p>
+    <div class="phase-body">
+      <span class="platform-badge">Vercel · Next.js</span>
+      <div class="field-group">
+        <div class="field-row"><dt>Root directory</dt><dd><code class="inline">frontend</code></dd></div>
+        <div class="field-row"><dt>Build / output</dt><dd>leave as auto-detected</dd></div>
+      </div>
+      <div class="table-wrap">
+        <table class="env">
+          <tr><th>Env var</th><th>Value</th><th></th></tr>
+          <tr><td class="key">BACKEND_URL</td><td class="val">Render backend URL from phase 3</td><td><span class="pill ready">have it</span></td></tr>
+          <tr><td class="key">AI_SERVICE_URL</td><td class="val">Render AI service URL from phase 2</td><td><span class="pill ready">have it</span></td></tr>
+          <tr><td class="key">NEXT_PUBLIC_WS_URL</td><td class="val">same as BACKEND_URL, above</td><td><span class="pill ready">have it</span></td></tr>
+        </table>
+      </div>
+      <p><strong><code class="inline">NEXT_PUBLIC_WS_URL</code> is easy to skip and breaks everything real-time</strong> —
+      without it, the socket client falls back to <code class="inline">window.location.hostname:3001</code>,
+      which doesn't exist on Vercel. Every live table, group cart, and kitchen-display update depends on this one variable.</p>
+      <p>Deploy. Copy the resulting <code class="inline">.vercel.app</code> URL — last piece needed.</p>
+    </div>
+  </section>
+
+  <!-- ── Phase 5 ───────────────────────────────────────────────────── -->
+  <section class="phase">
+    <div class="phase-head">
+      <span class="phase-num">5</span>
+      <h2>Close the loop</h2>
+    </div>
+    <p class="phase-sub">Back to Render → backend service → Environment</p>
+    <div class="phase-body">
+      <p>Two values on the backend were placeholders in phase 3 because they needed URLs that didn't exist
+      yet. Fill them in now and let Render redeploy (automatic on save):</p>
+      <div class="table-wrap">
+        <table class="wiring">
+          <tr><th>Service</th><th>Variable</th><th>Set to</th></tr>
+          <tr><td class="svc">Backend</td><td class="key">FRONTEND_URL</td><td>your Vercel URL from phase 4, e.g. <code class="inline">https://dineai.vercel.app</code></td></tr>
+          <tr><td class="svc">Backend</td><td class="key">BACKEND_PUBLIC_URL</td><td>the backend's own Render URL from phase 3 — used for the PayHere webhook</td></tr>
+        </table>
+      </div>
+      <p><code class="inline">FRONTEND_URL</code> is what every Socket.IO gateway's CORS check and the login/reset-password email links resolve against — without the real value, the browser console fills with CORS errors and every socket connection fails silently.</p>
+    </div>
+  </section>
+
+  <!-- ── Phase 6 ───────────────────────────────────────────────────── -->
+  <section class="phase">
+    <div class="phase-head">
+      <span class="phase-num">6</span>
+      <h2>Before you walk into the room</h2>
+    </div>
+    <p class="phase-sub">Render's free tier sleeps after 15 minutes idle · cold start ≈ 30–50s</p>
+    <div class="phase-body">
+      <p>Nothing is broken if the first click of your demo takes 40 seconds to load — but it looks broken
+      to an audience. Do this <strong>5–10 minutes before you present</strong>, not the night before:</p>
+      <div class="demo-box">
+        <ol class="steps">
+          <li>Open <code class="inline">https://&lt;your-ai-service&gt;.onrender.com/health</code> in a tab — wakes the AI service.</li>
+          <li>Open <code class="inline">https://&lt;your-backend&gt;.onrender.com/api/v1/health</code> — wakes the backend.</li>
+          <li>Load your Vercel frontend and sign in as a manager once — exercises the DB, wakes Supabase if it was paused.</li>
+          <li>Run one full flow end to end: scan → join table → add an item → place order → pay at counter. This warms Prisma's connection pool too, so the first real click in front of your audience isn't the coldest one.</li>
+          <li>Keep the AI-service and backend tabs open in the background — an occasional request keeps both from re-sleeping mid-presentation.</li>
+        </ol>
+      </div>
+      <p style="margin-top:16px;">If you want this automated instead of manual: a free account at
+      <strong>uptimerobot.com</strong> can ping both <code class="inline">/health</code> URLs every 5 minutes,
+      which keeps Render's free instances permanently warm — set it up the day before and forget it.</p>
+    </div>
+  </section>
+
+  <footer class="page">
+    DineAI · Aura Luxury Dining — deployment reference for the free-tier demo build.
+    Frontend: Vercel. Backend + AI service: Render. Database: Supabase. No paid tier required anywhere in this stack.
+  </footer>
+
+</div>

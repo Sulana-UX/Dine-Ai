@@ -124,6 +124,7 @@ export class TablesRepository {
         id: true,
         tableNumber: true,
         endedAt: true,
+        members: true,
         Order: {
           where: { status: { not: 'CANCELLED' } },
           select: {
@@ -135,13 +136,19 @@ export class TablesRepository {
                 quantity: true,
                 notes: true,
                 isExpress: true,
+                guestNickname: true,
                 MenuItem: { select: { name: true } },
               },
               orderBy: { id: 'asc' },
             },
             Payment: {
               where: { status: 'COMPLETED' },
-              select: { amount: true },
+              select: {
+                amount: true,
+                guestNickname: true,
+                paymentMethod: true,
+                splitType: true,
+              },
             },
           },
           orderBy: { createdAt: 'asc' },

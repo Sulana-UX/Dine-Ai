@@ -1,27 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Banknote, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 import type { BillRequest } from "../_hooks/useWaiterSocket";
 
 interface Props {
-  request:   BillRequest;
-  onConfirm: (paymentId: number) => Promise<void>;
-  onDismiss: () => void;
+  request:       BillRequest;
+  onAcknowledge: () => void;
+  onConfirm:     (paymentId: number, amountTendered: number) => Promise<void>;
+  onDismiss:     () => void;
 }
 
-export function BillRequestModal({ request, onConfirm, onDismiss }: Props) {
-  const [confirming, setConfirming] = useState(false);
-  const [done,       setDone]       = useState(false);
-  const [minimized,  setMinimized]  = useState(false);
+export function BillRequestModal({ request, onAcknowledge, onConfirm, onDismiss }: Props) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [minimized,    setMinimized]    = useState(false);
+  const [tendered,     setTendered]     = useState("");
+  const [confirming,   setConfirming]   = useState(false);
+  const [done,         setDone]         = useState(false);
+  const [error,        setError]        = useState("");
+
+  const amountDue = Number(request.amount);
+  const change = useMemo(() => {
+    const t = parseFloat(tendered);
+    return Number.isFinite(t) ? Math.max(0, t - amountDue) : null;
+  }, [tendered, amountDue]);
+
+  function handleAcknowledge() {
+    onAcknowledge();
+    setAcknowledged(true);
+    setMinimized(true);
+  }
 
   async function handleConfirm() {
+    const t = parseFloat(tendered);
+    if (!Number.isFinite(t) || t < amountDue) {
+      setError(`Enter at least Rs. ${amountDue.toFixed(2)}`);
+      return;
+    }
+    setError("");
     setConfirming(true);
     try {
-      await onConfirm(request.paymentId);
+      await onConfirm(request.paymentId, t);
       setDone(true);
       setMinimized(false);
       setTimeout(onDismiss, 1400);
+    } catch {
+      setError("Couldn't record payment. Please try again.");
     } finally {
       setConfirming(false);
     }
@@ -53,21 +77,11 @@ export function BillRequestModal({ request, onConfirm, onDismiss }: Props) {
             className="flex flex-col items-start leading-tight text-left"
           >
             <span className="text-[12px] font-black" style={{ color: "rgba(251,191,36,0.90)" }}>
-              Table {request.tableNumber} · Counter Payment
+              Table {request.tableNumber} · {acknowledged ? "Heading over" : "Counter Payment"}
             </span>
             <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.45)" }}>
-              Rs. {Number(request.amount).toFixed(2)} — tap to expand
+              Rs. {amountDue.toFixed(2)} — tap to {acknowledged ? "collect payment" : "expand"}
             </span>
-          </button>
-
-          {/* Quick-confirm */}
-          <button
-            onClick={handleConfirm}
-            disabled={confirming}
-            className="ml-1 flex-shrink-0 px-3 py-1.5 rounded-xl font-black text-[11px] text-black transition-all active:scale-95 disabled:opacity-50"
-            style={{ background: "linear-gradient(135deg, #fbbf24, #f59e0b)" }}
-          >
-            {confirming ? "…" : "Confirm"}
           </button>
 
           {/* Expand button */}
@@ -108,7 +122,9 @@ export function BillRequestModal({ request, onConfirm, onDismiss }: Props) {
           Counter Payment
         </p>
         <p className="text-[13px] font-medium" style={{ color: "rgba(255,255,255,0.40)" }}>
-          Customer requests to pay in cash
+          {acknowledged
+            ? "Waiting for you to collect the cash"
+            : "Customer requests to pay in cash"}
         </p>
       </div>
 
@@ -150,29 +166,79 @@ export function BillRequestModal({ request, onConfirm, onDismiss }: Props) {
             Table {request.tableNumber}
           </h2>
           <p className="text-[15px] font-semibold mb-1" style={{ color: "rgba(251,191,36,0.85)" }}>
-            Collect Rs. {Number(request.amount).toFixed(2)}
+            Collect Rs. {amountDue.toFixed(2)}
           </p>
           <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.30)" }}>
             Order #{request.orderId}
           </p>
         </div>
+
+        {/* Cash entry + change — only once the waiter has acknowledged */}
+        {acknowledged && !done && (
+          <div className="w-full px-10 flex flex-col items-center gap-2">
+            <label
+              className="text-[10px] font-bold tracking-[0.2em] uppercase"
+              style={{ color: "rgba(255,255,255,0.35)" }}
+            >
+              Amount Received
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              value={tendered}
+              onChange={(e) => { setTendered(e.target.value); setError(""); }}
+              placeholder="0.00"
+              className="w-full text-center text-[22px] font-black py-2.5 rounded-xl outline-none"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(251,191,36,0.25)",
+                color: "rgba(255,255,255,0.95)",
+              }}
+            />
+            {change !== null && (
+              <p className="text-[13px] font-semibold" style={{ color: "rgba(52,211,153,0.85)" }}>
+                Change due: Rs. {change.toFixed(2)}
+              </p>
+            )}
+            {error && (
+              <p className="text-[12px] font-medium" style={{ color: "rgba(248,113,113,0.85)" }}>
+                {error}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Bottom actions */}
       <div className="flex flex-col items-center gap-4 pb-20 w-full px-10">
-        <button
-          onClick={handleConfirm}
-          disabled={confirming || done}
-          className="w-full py-4 rounded-2xl font-black text-[15px] text-black transition-all active:scale-95 disabled:opacity-60"
-          style={{
-            background: done
-              ? "linear-gradient(135deg, #059669, #34d399)"
-              : "linear-gradient(135deg, #fbbf24, #f59e0b)",
-            boxShadow: "0 8px 32px rgba(251,191,36,0.35)",
-          }}
-        >
-          {done ? "Payment Recorded ✓" : confirming ? "Recording…" : "Payment Received"}
-        </button>
+        {!acknowledged ? (
+          <button
+            onClick={handleAcknowledge}
+            className="w-full py-4 rounded-2xl font-black text-[15px] text-black transition-all active:scale-95"
+            style={{
+              background: "linear-gradient(135deg, #fbbf24, #f59e0b)",
+              boxShadow: "0 8px 32px rgba(251,191,36,0.35)",
+            }}
+          >
+            On My Way — Notify Customer
+          </button>
+        ) : (
+          <button
+            onClick={handleConfirm}
+            disabled={confirming || done}
+            className="w-full py-4 rounded-2xl font-black text-[15px] text-black transition-all active:scale-95 disabled:opacity-60"
+            style={{
+              background: done
+                ? "linear-gradient(135deg, #059669, #34d399)"
+                : "linear-gradient(135deg, #fbbf24, #f59e0b)",
+              boxShadow: "0 8px 32px rgba(251,191,36,0.35)",
+            }}
+          >
+            {done ? "Payment Recorded ✓" : confirming ? "Recording…" : "Payment Received"}
+          </button>
+        )}
 
         {!done && (
           <button

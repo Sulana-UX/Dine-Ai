@@ -51,6 +51,8 @@ interface UseGroupOrderReturn {
   isConnected:              boolean;
   groupOrderingBy:          string | null;
   waiterComing:             boolean;
+  nicknameTaken:            boolean;
+  nicknameTakenMessage:     string | null;
   addGroupItem:             (item: MenuItem, qty?: number) => void;
   decrementGroupItem:       (menuItemId: number, addedBy?: string) => void;
   removeGroupItem:          (menuItemId: number, addedBy?: string) => void;
@@ -60,6 +62,7 @@ interface UseGroupOrderReturn {
   broadcastOrderConfirmed:  (orderId: number, estimatedWait: number, cartSnapshot: GroupCartItem[], orderItems: OrderItemStatus[]) => void;
   broadcastItemsAdded:      (cartSnapshot: GroupCartItem[], orderItems: OrderItemStatus[]) => void;
   broadcastItemCancelled:   (orderItemId: number, menuItemId: number, guestNickname: string, remainingQuantity: number) => void;
+  retryNickname:            (newNickname: string) => void;
 }
 
 export function useGroupOrder(
@@ -79,6 +82,8 @@ export function useGroupOrder(
   const [isConnected,      setIsConnected]      = useState(false);
   const [groupOrderingBy,  setGroupOrderingBy]  = useState<string | null>(null);
   const [waiterComing,     setWaiterComing]     = useState(false);
+  const [nicknameTaken,        setNicknameTaken]        = useState(false);
+  const [nicknameTakenMessage, setNicknameTakenMessage] = useState<string | null>(null);
   const waiterComingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -96,11 +101,23 @@ export function useGroupOrder(
     socket.on("connect", () => {
       if (!active) return;
       setIsConnected(true);
+      setNicknameTaken(false);
+      setNicknameTakenMessage(null);
       socket.emit("group:join", { tableNumber, nickname: nicknameRef.current });
     });
 
     socket.on("disconnect", () => {
       if (active) setIsConnected(false);
+    });
+
+    // The nickname collided with another guest already live at this table —
+    // the server rejects the join rather than silently renaming, since a
+    // renamed guest would confuse split-bill attribution. Surface the error
+    // so the caller can prompt for a different name.
+    socket.on("group:nickname_taken", ({ message }: { nickname: string; message: string }) => {
+      if (!active) return;
+      setNicknameTaken(true);
+      setNicknameTakenMessage(message);
     });
 
     socket.on("group:members_updated", ({ members: m }: { members: GroupMember[] }) => {
@@ -337,6 +354,16 @@ export function useGroupOrder(
     });
   }
 
+  function retryNickname(newNickname: string) {
+    nicknameRef.current = newNickname;
+    setNicknameTaken(false);
+    setNicknameTakenMessage(null);
+    socketRef.current?.emit("group:join", {
+      tableNumber: canonicalTableRef.current,
+      nickname: newNickname,
+    });
+  }
+
   function broadcastItemCancelled(
     orderItemId:       number,
     menuItemId:        number,
@@ -359,6 +386,8 @@ export function useGroupOrder(
     isConnected,
     groupOrderingBy,
     waiterComing,
+    nicknameTaken,
+    nicknameTakenMessage,
     addGroupItem,
     decrementGroupItem,
     removeGroupItem,
@@ -368,5 +397,6 @@ export function useGroupOrder(
     broadcastOrderConfirmed,
     broadcastItemsAdded,
     broadcastItemCancelled,
+    retryNickname,
   };
 }

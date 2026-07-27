@@ -10,13 +10,13 @@ import { useRouter } from "next/navigation";
 import {
   ShoppingCart, Plus, Minus, Sparkles, X,
   Clock, Loader2, ImageIcon,
-  UtensilsCrossed, ArrowRight, BellRing,
+  UtensilsCrossed, ArrowRight, BellRing, Download, Receipt,
 } from "lucide-react";
 import type { MenuItem, MenuCategory } from "@/types";
 import type { Socket } from "socket.io-client";
 import { io } from "socket.io-client";
 import { fetchPublicMenu } from "../_services/customer-menu.service";
-import { getSession, clearSession, type DineSession } from "@/lib/session";
+import { getSession, setSession, clearSession, type DineSession } from "@/lib/session";
 import CartModal from "./CartModal";
 import MenuItemDetailModal from "./MenuItemDetailModal";
 import { GroupMembersBar } from "./GroupMembersBar";
@@ -145,9 +145,12 @@ function SwipeToJoin({
 }
 
 // ── NicknameOverlay ───────────────────────────────────────────────────────────
+// Shown when a guest's chosen nickname collides with another guest already
+// live at this table — nicknames are the sole identifier used to attribute
+// cart items and split-bill payments, so a collision can't be silently
+// resolved without risking two strangers' orders/payments getting merged.
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function NicknameOverlay({ onConfirm }: { onConfirm: (name: string) => void }) {
+function NicknameOverlay({ message, onConfirm }: { message: string; onConfirm: (name: string) => void }) {
   const [input,   setInput]   = useState("");
   const [error,   setError]   = useState("");
   const [exiting, setExiting] = useState(false);
@@ -239,11 +242,11 @@ function NicknameOverlay({ onConfirm }: { onConfirm: (name: string) => void }) {
         <div className="text-center mb-7">
           <h2 className="text-[20px] font-black leading-snug"
               style={{ color: "rgba(255,255,255,0.92)" }}>
-            What should we call you?
+            That name&apos;s taken
           </h2>
           <p className="text-[12px] mt-2.5 leading-relaxed"
              style={{ color: "rgba(255,255,255,0.35)" }}>
-            Pick a nickname for your table — your server will greet you by it.
+            {message}
           </p>
         </div>
 
@@ -294,6 +297,80 @@ function NicknameOverlay({ onConfirm }: { onConfirm: (name: string) => void }) {
       >
         No sign-up needed · Your nickname is only used for this session
       </motion.p>
+    </motion.div>
+  );
+}
+
+// ── BillPaidPopup ─────────────────────────────────────────────────────────────
+// Shown when a peer at the table pays the full bill on their own phone — asks
+// this guest whether they'd like a copy of the receipt, without forcing them
+// off whatever screen they're currently on.
+
+function BillPaidPopup({
+  payerNickname,
+  onDownload,
+  onDismiss,
+}: {
+  payerNickname: string;
+  onDownload:    () => void;
+  onDismiss:     () => void;
+}) {
+  return (
+    <motion.div
+      className="fixed inset-0 z-[60] flex items-center justify-center px-6"
+      style={{ background: "rgba(0,0,0,0.60)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      onClick={onDismiss}
+    >
+      <motion.div
+        className="w-full max-w-xs rounded-3xl p-6 text-center"
+        style={{
+          background:           "rgba(20,18,14,0.97)",
+          border:               "1px solid rgba(255,255,255,0.10)",
+          boxShadow:             "0 24px 80px rgba(0,0,0,0.60)",
+          backdropFilter:       "blur(24px)",
+          WebkitBackdropFilter: "blur(24px)",
+        }}
+        initial={{ opacity: 0, y: 16, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 16, scale: 0.95 }}
+        transition={{ type: "spring", stiffness: 340, damping: 28 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4"
+          style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.25)" }}
+        >
+          <Receipt className="w-6 h-6 text-emerald-400" strokeWidth={1.8} />
+        </div>
+        <h3 className="text-[16px] font-black mb-1.5" style={{ color: "rgba(255,255,255,0.94)" }}>
+          Bill Settled
+        </h3>
+        <p className="text-[12px] leading-relaxed mb-6" style={{ color: "rgba(255,255,255,0.42)" }}>
+          <span className="font-semibold" style={{ color: "rgba(251,191,36,0.85)" }}>{payerNickname}</span> just
+          paid the full bill for this table. Would you like to download your bill?
+        </p>
+        <div className="flex gap-2.5">
+          <button
+            onClick={onDismiss}
+            className="flex-1 py-3 rounded-2xl text-[12px] font-bold active:scale-[0.97] transition-all"
+            style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.09)" }}
+          >
+            Not Now
+          </button>
+          <button
+            onClick={onDownload}
+            className="flex-1 py-3 rounded-2xl text-[12px] font-black text-white active:scale-[0.97] transition-all flex items-center justify-center gap-1.5"
+            style={{ background: "linear-gradient(135deg, #92400e, #b45309, #d97706)", boxShadow: "0 4px 18px rgba(180,83,9,0.40)" }}
+          >
+            <Download className="w-3.5 h-3.5" strokeWidth={2.5} />
+            Yes
+          </button>
+        </div>
+      </motion.div>
     </motion.div>
   );
 }
@@ -933,7 +1010,7 @@ function UpsellStrip({
 
 export default function CustomerMenuClient() {
   const router    = useRouter();
-  const [session] = useState<DineSession | null>(() => getSession());
+  const [session, setSessionState] = useState<DineSession | null>(() => getSession());
 
   // Guest token — generated once, persisted in localStorage
   const [guestToken] = useState<string>(() => {
@@ -954,6 +1031,7 @@ export default function CustomerMenuClient() {
     addGroupItem, decrementGroupItem, removeGroupItem, clearGroupCart,
     broadcastOrderConfirmed, broadcastItemsAdded, broadcastItemCancelled,
     callWaiter, waiterComing,
+    nicknameTaken, nicknameTakenMessage, retryNickname,
   } = useGroupOrder(session?.tableNumber ?? "", session?.nickname ?? "");
 
   const [callCooldown, setCallCooldown] = useState(false);
@@ -963,6 +1041,10 @@ export default function CustomerMenuClient() {
   const [activeTab,    setActiveTab]    = useState<CatKey>("ALL");
   const [cartOpen,     setCartOpen]     = useState(false);
   const [cartOrigin,   setCartOrigin]   = useState("50% 50%");
+  // Shown when a peer at the table pays the full bill on their own phone —
+  // asks this guest if they'd like to download their own copy of the receipt.
+  const [billPaidPrompt,     setBillPaidPrompt]     = useState<{ payerNickname: string } | null>(null);
+  const [autoDownloadReceipt, setAutoDownloadReceipt] = useState(false);
   const [menuSocket,   setMenuSocket]   = useState<Socket | null>(null);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [recos,        setRecos]        = useState<Reco[]>([]);
@@ -1170,6 +1252,27 @@ export default function CustomerMenuClient() {
 
   // ── Session guard ──────────────────────────────────────────────────────────
   if (!session) return null;
+
+  // ── Nickname collision guard ────────────────────────────────────────────────
+  // Someone else at this table is already using the chosen nickname — block
+  // access until the guest picks a different one so cart/order/payment
+  // attribution never gets merged with a stranger's.
+  if (nicknameTaken) {
+    return (
+      <NicknameOverlay
+        message={
+          nicknameTakenMessage ??
+          `Someone at this table is already using "${session.nickname}". Please choose a different name.`
+        }
+        onConfirm={(newName) => {
+          const updated = { ...session, nickname: newName };
+          setSession(updated);
+          setSessionState(updated);
+          retryNickname(newName);
+        }}
+      />
+    );
+  }
 
   // Upsell suggestions that haven't been added yet and are still available
   const visibleUpsells = upsellSuggestions.filter((s) => {
@@ -1564,7 +1667,30 @@ export default function CustomerMenuClient() {
           if (session) broadcastOrderPlacing(session.nickname);
         }}
         groupOrderingBy={groupOrderingBy}
+        onTablePaidByOther={(payerNickname) => {
+          // If the cart's already open, the payer's payment already flipped
+          // orderStatus to "paid" and PaidScreen (with its own Download button)
+          // is already visible — a prompt on top of it would be redundant.
+          if (!cartOpen) setBillPaidPrompt({ payerNickname });
+        }}
+        autoDownloadReceipt={autoDownloadReceipt}
+        onAutoDownloadHandled={() => setAutoDownloadReceipt(false)}
       />
+
+      {/* ── Bill-paid-by-peer prompt ──────────────────────────────────────── */}
+      <AnimatePresence>
+        {billPaidPrompt && (
+          <BillPaidPopup
+            payerNickname={billPaidPrompt.payerNickname}
+            onDismiss={() => setBillPaidPrompt(null)}
+            onDownload={() => {
+              setBillPaidPrompt(null);
+              setAutoDownloadReceipt(true);
+              setCartOpen(true);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* ── Item detail modal ─────────────────────────────────────────────── */}
       {/* ── Waiter Coming toast ──────────────────────────────────────────── */}

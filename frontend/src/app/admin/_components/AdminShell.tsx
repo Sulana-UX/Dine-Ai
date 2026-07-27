@@ -22,6 +22,7 @@ import {
   Settings,
   WifiOff,
   TrendingUp,
+  MessageSquareText,
 } from "lucide-react";
 import { ThemeToggle } from "@/providers/ThemeProvider";
 
@@ -36,6 +37,7 @@ const NAV_MAIN: NavItem[] = [
   { href: "/admin/menu",      label: "Menu",            icon: UtensilsCrossed },
   { href: "/admin/tables",    label: "Table & QR",      icon: QrCode },
   { href: "/admin/staff",     label: "Staff",           icon: Users },
+  { href: "/admin/feedback",  label: "Feedback",        icon: MessageSquareText },
 ];
 
 const NAV_SETTINGS: NavItem[] = [

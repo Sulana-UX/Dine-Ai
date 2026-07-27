@@ -132,11 +132,17 @@ export class TablesService {
             quantity: i.quantity,
             isExpress: i.isExpress,
             ...(i.notes ? { notes: i.notes } : {}),
+            ...(i.guestNickname ? { guestNickname: i.guestNickname } : {}),
           }));
-        const total = orders.reduce(
-          (sum, o) => sum + o.Payment.reduce((s, p) => s + Number(p.amount), 0),
-          0,
+        const payments = orders.flatMap((o) =>
+          o.Payment.map((p) => ({
+            nickname: p.guestNickname || 'Guest',
+            amount: Math.round(Number(p.amount) * 100) / 100,
+            method: p.paymentMethod,
+            splitType: p.splitType,
+          })),
         );
+        const total = payments.reduce((sum, p) => sum + p.amount, 0);
         const latestOrder = orders.at(-1);
 
         return {
@@ -145,6 +151,8 @@ export class TablesService {
           completedAt: session.endedAt!.toISOString(),
           items,
           total: Math.round(total * 100) / 100,
+          members: session.members ?? [],
+          payments,
           ...(latestOrder ? { orderId: `ORD-${latestOrder.id}` } : {}),
         };
       });

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { JwtGuard } from '../auth/guards/jwt.guard';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
+import { ConfirmCounterPaymentDto } from './dto/confirm-counter-payment.dto';
 import { PaymentsService } from './payments.service';
 
 @Controller('payments')
@@ -37,12 +38,19 @@ export class PaymentsController {
     return 'OK';
   }
 
-  /** Waiter confirms a counter payment (staff-only). */
+  /** Waiter confirms a counter payment with the cash amount tendered (staff-only). */
   @Post(':paymentId/confirm-counter')
   @UseGuards(JwtGuard)
-  async confirmCounter(@Param('paymentId', ParseIntPipe) paymentId: number) {
-    await this.payments.confirmCounterPayment(paymentId);
-    return { ok: true };
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  async confirmCounter(
+    @Param('paymentId', ParseIntPipe) paymentId: number,
+    @Body() dto: ConfirmCounterPaymentDto,
+  ) {
+    const { changeGiven } = await this.payments.confirmCounterPayment(
+      paymentId,
+      dto.amountTendered,
+    );
+    return { ok: true, changeGiven };
   }
 
   /**

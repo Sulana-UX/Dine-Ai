@@ -159,4 +159,18 @@ export class WaiterGateway implements OnGatewayInit, OnGatewayConnection {
       ?.to(`table:${payload.tableNumber}`)
       .emit('group:waiter_coming', { tableNumber: payload.tableNumber });
   }
+
+  /** Waiter acknowledges a counter-payment bill request — let the customer know. */
+  @SubscribeMessage('waiter:respond_bill')
+  handleRespondBill(
+    @MessageBody() payload: { tableNumber: string; paymentId: number },
+    @ConnectedSocket() socket: Socket,
+  ): void {
+    this.logger.log(
+      `Waiter ${socket.id} acknowledged bill request from table ${payload.tableNumber} (payment #${payload.paymentId})`,
+    );
+    this.groupNamespace
+      ?.to(`table:${payload.tableNumber}`)
+      .emit('group:waiter_coming', { tableNumber: payload.tableNumber });
+  }
 }

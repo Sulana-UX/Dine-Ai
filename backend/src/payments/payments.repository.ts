@@ -46,7 +46,19 @@ export class PaymentsRepository {
         splitType: true,
         guestToken: true,
         guestNickname: true,
+        amount: true,
       },
+    });
+  }
+
+  async recordCounterAmounts(
+    paymentId: number,
+    amountTendered: number,
+    changeGiven: number,
+  ) {
+    return this.prisma.db.payment.update({
+      where: { id: paymentId },
+      data: { amountTendered, changeGiven },
     });
   }
 
@@ -122,6 +134,11 @@ export class PaymentsRepository {
       select: { sessionId: true },
     });
     if (!order) return null;
+
+    await this.prisma.db.order.update({
+      where: { id: orderId },
+      data: { status: 'COMPLETED' as never },
+    });
 
     return this.prisma.db.tableSession.update({
       where: { id: order.sessionId },

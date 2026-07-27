@@ -1,72 +1,87 @@
 "use client";
 
-import { Clock, ChefHat, UserCheck } from "lucide-react";
+import { Clock, ChefHat, UserCheck, DoorOpen, Armchair, ClipboardList, Flame, BellRing, Receipt, CheckCircle2 } from "lucide-react";
+import type { ElementType } from "react";
 import type { TableData, TableStatus } from "@/types";
 import { formatElapsed } from "@/lib/utils";
 
 interface StatusStyle {
   label:    string;
+  icon:     ElementType;
   cardBg:   string;
   border:   string;
   accent:   string;
   dot:      string;
   badge:    string;
+  badgeBg:  string;
   pulse:    boolean;
 }
 
 const STATUS: Record<TableStatus, StatusStyle> = {
   AVAILABLE: {
     label:   "Available",
-    cardBg:  "bg-emerald-50/40 dark:bg-slate-800/80",
+    icon:    DoorOpen,
+    cardBg:  "bg-gradient-to-b from-emerald-50/60 to-white dark:from-slate-800 dark:to-slate-800/70",
     border:  "border-emerald-200/60 dark:border-emerald-800/30",
-    accent:  "bg-emerald-400",
+    accent:  "from-emerald-400 to-emerald-500",
     dot:     "bg-emerald-400",
-    badge:   "text-emerald-600 border-emerald-300 dark:text-emerald-400 dark:border-emerald-700/50",
+    badge:   "text-emerald-700 dark:text-emerald-400",
+    badgeBg: "bg-emerald-50 dark:bg-emerald-900/25 border-emerald-200/70 dark:border-emerald-700/40",
     pulse:   false,
   },
   SEATED: {
     label:   "Seated",
-    cardBg:  "bg-yellow-50/50 dark:bg-slate-800/80",
+    icon:    Armchair,
+    cardBg:  "bg-gradient-to-b from-yellow-50/70 to-white dark:from-slate-800 dark:to-slate-800/70",
     border:  "border-yellow-200/70 dark:border-yellow-700/30",
-    accent:  "bg-yellow-400",
+    accent:  "from-yellow-400 to-amber-400",
     dot:     "bg-yellow-400",
-    badge:   "text-yellow-600 border-yellow-300 dark:text-yellow-400 dark:border-yellow-700/50",
+    badge:   "text-yellow-700 dark:text-yellow-400",
+    badgeBg: "bg-yellow-50 dark:bg-yellow-900/25 border-yellow-200/70 dark:border-yellow-700/40",
     pulse:   true,
   },
   ORDERED: {
     label:   "Ordered",
-    cardBg:  "bg-amber-50/40 dark:bg-slate-800/80",
+    icon:    ClipboardList,
+    cardBg:  "bg-gradient-to-b from-amber-50/60 to-white dark:from-slate-800 dark:to-slate-800/70",
     border:  "border-amber-200/70 dark:border-amber-700/30",
-    accent:  "bg-amber-400",
+    accent:  "from-amber-400 to-orange-400",
     dot:     "bg-amber-400",
-    badge:   "text-amber-600 border-amber-300 dark:text-amber-400 dark:border-amber-700/50",
+    badge:   "text-amber-700 dark:text-amber-400",
+    badgeBg: "bg-amber-50 dark:bg-amber-900/25 border-amber-200/70 dark:border-amber-700/40",
     pulse:   false,
   },
   PREPARING: {
     label:   "Preparing",
-    cardBg:  "bg-orange-50/40 dark:bg-slate-800/80",
+    icon:    Flame,
+    cardBg:  "bg-gradient-to-b from-orange-50/70 to-white dark:from-slate-800 dark:to-slate-800/70",
     border:  "border-orange-200/70 dark:border-orange-700/30",
-    accent:  "bg-orange-400",
+    accent:  "from-orange-400 to-orange-500",
     dot:     "bg-orange-400",
-    badge:   "text-orange-600 border-orange-300 dark:text-orange-400 dark:border-orange-700/50",
+    badge:   "text-orange-700 dark:text-orange-400",
+    badgeBg: "bg-orange-50 dark:bg-orange-900/25 border-orange-200/70 dark:border-orange-700/40",
     pulse:   true,
   },
   READY: {
     label:   "Ready to Serve",
-    cardBg:  "bg-blue-50/40 dark:bg-slate-800/80",
+    icon:    BellRing,
+    cardBg:  "bg-gradient-to-b from-blue-50/70 to-white dark:from-slate-800 dark:to-slate-800/70",
     border:  "border-blue-200/80 dark:border-blue-700/30",
-    accent:  "bg-blue-500",
+    accent:  "from-blue-400 to-blue-600",
     dot:     "bg-blue-500",
-    badge:   "text-blue-600 border-blue-300 dark:text-blue-400 dark:border-blue-700/50",
+    badge:   "text-blue-700 dark:text-blue-400",
+    badgeBg: "bg-blue-50 dark:bg-blue-900/25 border-blue-200/80 dark:border-blue-700/40",
     pulse:   true,
   },
   PAID: {
     label:   "Awaiting Payment",
-    cardBg:  "bg-red-50/40 dark:bg-slate-800/80",
+    icon:    Receipt,
+    cardBg:  "bg-gradient-to-b from-red-50/60 to-white dark:from-slate-800 dark:to-slate-800/70",
     border:  "border-red-200/70 dark:border-red-700/30",
-    accent:  "bg-red-400",
+    accent:  "from-red-400 to-red-500",
     dot:     "bg-red-400",
-    badge:   "text-red-600 border-red-300 dark:text-red-400 dark:border-red-700/50",
+    badge:   "text-red-700 dark:text-red-400",
+    badgeBg: "bg-red-50 dark:bg-red-900/25 border-red-200/70 dark:border-red-700/40",
     pulse:   true,
   },
 };
@@ -76,11 +91,13 @@ const STATUS: Record<TableStatus, StatusStyle> = {
 // "Awaiting Payment".
 const PAID_SETTLED: StatusStyle = {
   label:   "Paid",
-  cardBg:  "bg-slate-50/40 dark:bg-slate-800/80",
+  icon:    CheckCircle2,
+  cardBg:  "bg-gradient-to-b from-slate-50/70 to-white dark:from-slate-800 dark:to-slate-800/70",
   border:  "border-slate-200/70 dark:border-slate-700/30",
-  accent:  "bg-slate-300 dark:bg-slate-600",
+  accent:  "from-slate-300 to-slate-400 dark:from-slate-600 dark:to-slate-500",
   dot:     "bg-slate-300 dark:bg-slate-600",
-  badge:   "text-slate-500 border-slate-300 dark:text-slate-400 dark:border-slate-700/50",
+  badge:   "text-slate-600 dark:text-slate-400",
+  badgeBg: "bg-slate-50 dark:bg-slate-900/25 border-slate-200/70 dark:border-slate-700/40",
   pulse:   false,
 };
 
@@ -92,6 +109,7 @@ interface Props {
 export function TableOverviewCard({ table, now }: Props) {
   const s       = table.status === "PAID" && table.hasPaid ? PAID_SETTLED : STATUS[table.status];
   const elapsed = formatElapsed(table.statusSince, now);
+  const StatusIcon = s.icon;
 
   const elapsedLabel =
     table.status === "AVAILABLE" ? `Free for ${elapsed}` :
@@ -104,15 +122,19 @@ export function TableOverviewCard({ table, now }: Props) {
 
   return (
     <div className={`
-      relative rounded-2xl border ${s.border} ${s.cardBg}
-      shadow-[0_1px_8px_rgba(0,0,0,0.05)] dark:shadow-[0_1px_12px_rgba(0,0,0,0.20)]
+      relative rounded-[20px] border ${s.border} ${s.cardBg}
+      shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_28px_-12px_rgba(15,23,42,0.16)]
+      dark:shadow-[0_1px_2px_rgba(0,0,0,0.30),0_10px_28px_-12px_rgba(0,0,0,0.55)]
       overflow-hidden
     `}>
-      {/* Left accent bar */}
-      <div className={`absolute left-0 top-0 bottom-0 w-[3px] ${s.accent} ${s.pulse ? "opacity-90" : "opacity-50"}`} />
+      {/* Top gradient accent */}
+      <div className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${s.accent} ${s.pulse ? "opacity-95" : "opacity-60"}`} />
+
+      {/* Subtle premium sheen */}
+      <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/40 dark:bg-white/[0.03] blur-2xl" />
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
-      <div className="pl-5 pr-4 pt-4 pb-3 flex items-start justify-between gap-3">
+      <div className="relative pl-5 pr-4 pt-4 pb-3 flex items-start justify-between gap-3">
 
         {/* Table number */}
         <div>
@@ -130,14 +152,14 @@ export function TableOverviewCard({ table, now }: Props) {
         {/* Status + time */}
         <div className="flex flex-col items-end gap-1.5 pt-0.5">
           {/* Status pill */}
-          <div className="flex items-center gap-1.5">
-            <span className={`w-2 h-2 rounded-full flex-shrink-0 ${s.dot} ${s.pulse ? "animate-pulse" : ""}`} />
-            <span className={`text-[11px] font-semibold px-3 py-[3px] rounded-full border bg-white/60 dark:bg-slate-900/30 ${s.badge}`}>
+          <div className={`flex items-center gap-1.5 px-3 py-[5px] rounded-full border shadow-sm ${s.badgeBg}`}>
+            <StatusIcon className={`w-3 h-3 flex-shrink-0 ${s.badge} ${s.pulse ? "animate-pulse" : ""}`} strokeWidth={2.25} />
+            <span className={`text-[11px] font-bold ${s.badge}`}>
               {s.label}
             </span>
           </div>
           {/* Elapsed */}
-          <div className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500">
+          <div className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 pr-1">
             <Clock className="w-3 h-3 flex-shrink-0" strokeWidth={2} />
             <span className="tabular-nums font-medium">{elapsedLabel}</span>
           </div>
@@ -145,10 +167,10 @@ export function TableOverviewCard({ table, now }: Props) {
       </div>
 
       {/* ── Divider ───────────────────────────────────────────────────────── */}
-      <div className="mx-4 h-px bg-slate-100 dark:bg-slate-700/50" />
+      <div className="mx-4 h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-slate-700/60 to-transparent" />
 
       {/* ── Body ─────────────────────────────────────────────────────────── */}
-      <div className="pl-5 pr-4 pt-2.5 pb-4 space-y-2">
+      <div className="relative pl-5 pr-4 pt-2.5 pb-4 space-y-2">
 
         {/* Waiter name */}
         {waiterName && (
@@ -172,7 +194,7 @@ export function TableOverviewCard({ table, now }: Props) {
 
         {/* Items */}
         {table.status === "SEATED" && (
-          <p className="text-[12px] text-yellow-500 dark:text-yellow-400 font-medium pl-0.5">
+          <p className="text-[12px] text-yellow-600 dark:text-yellow-400 font-medium pl-0.5">
             Awaiting order…
           </p>
         )}
@@ -182,7 +204,7 @@ export function TableOverviewCard({ table, now }: Props) {
         )}
 
         {hasOrders && table.status !== "SEATED" && (
-          <ul className="space-y-1">
+          <ul className="space-y-1.5">
             {table.orderItems.slice(0, 5).map((item, i) => {
               const isReady   = item.status === "READY";
               const isCooking = item.status === "COOKING";
@@ -190,8 +212,8 @@ export function TableOverviewCard({ table, now }: Props) {
                 <li key={item.id ?? i} className="flex items-center gap-2 min-w-0">
                   <span className={`
                     h-[6px] w-[6px] rounded-full flex-shrink-0
-                    ${isReady   ? "bg-blue-400 animate-pulse"
-                    : isCooking ? "bg-orange-400 animate-pulse"
+                    ${isReady   ? "bg-blue-400 animate-pulse ring-4 ring-blue-100 dark:ring-blue-900/30"
+                    : isCooking ? "bg-orange-400 animate-pulse ring-4 ring-orange-100 dark:ring-orange-900/30"
                     : "bg-slate-300 dark:bg-slate-600"}
                   `} />
                   <span className={`
@@ -209,7 +231,7 @@ export function TableOverviewCard({ table, now }: Props) {
               );
             })}
             {table.orderItems.length > 5 && (
-              <li className="text-[10px] text-slate-400 dark:text-slate-500 pl-4">
+              <li className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 pl-4">
                 +{table.orderItems.length - 5} more items
               </li>
             )}

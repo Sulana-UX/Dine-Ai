@@ -24,8 +24,12 @@ export const waiterService = {
       method: "PATCH",
     }),
 
-  confirmCounterPayment: (paymentId: number) =>
-    apiFetch<void>(`/api/v1/payments/${paymentId}/confirm-counter`, {
-      method: "POST",
-    }),
+  confirmCounterPayment: (paymentId: number, amountTendered: number) =>
+    apiFetch<{ ok: boolean; changeGiven: number }>(
+      `/api/v1/payments/${paymentId}/confirm-counter`,
+      {
+        method: "POST",
+        body: JSON.stringify({ amountTendered }),
+      },
+    ),
 };

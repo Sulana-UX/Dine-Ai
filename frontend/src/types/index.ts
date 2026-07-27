@@ -55,12 +55,13 @@ export type TableStatus =
 export type ItemStatus = "PENDING" | "QUEUED" | "COOKING" | "READY" | "SERVED" | "CANCELLED";
 
 export interface OrderItem {
-  id?:        number;
-  name:       string;
-  quantity:   number;
-  notes?:     string;
-  status?:    ItemStatus;
-  isExpress?: boolean;
+  id?:            number;
+  name:           string;
+  quantity:       number;
+  notes?:         string;
+  status?:        ItemStatus;
+  isExpress?:     boolean;
+  guestNickname?: string;
 }
 
 export interface TableData {
@@ -77,6 +78,13 @@ export interface TableData {
   assignedWaiterNames?: string[];
 }
 
+export interface CompletedPayment {
+  nickname:  string;
+  amount:    number;
+  method:    string;
+  splitType: string;
+}
+
 // A fully-paid table session from a past day — returned by GET /tables/completed.
 export interface CompletedOrder {
   id:          string;
@@ -85,4 +93,6 @@ export interface CompletedOrder {
   completedAt: string;       // ISO 8601 — TableSession.endedAt
   items:       OrderItem[];
   total:       number;
+  members?:    string[];           // nicknames of everyone seated at the table
+  payments?:   CompletedPayment[]; // per-guest payment breakdown
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, CreditCard, Smartphone, UtensilsCrossed, Zap,
@@ -674,6 +674,8 @@ export function PaidScreen({
   splitType,
   myBill,
   onDone,
+  autoDownload,
+  onAutoDownloadHandled,
 }: {
   orderId:          number;
   tableNumber:      string;
@@ -685,6 +687,11 @@ export function PaidScreen({
   splitType:        SplitType;
   myBill?:          GuestBill;
   onDone:           (feedback: FeedbackData | null) => void;
+  // When true, the receipt download fires automatically once this screen
+  // mounts — used when a guest confirms the "download your bill?" prompt
+  // shown after a peer paid the full table bill on their own phone.
+  autoDownload?:          boolean;
+  onAutoDownloadHandled?: () => void;
 }) {
   const [feedbackRating,  setFeedbackRating]  = useState(0);
   const [feedbackComment, setFeedbackComment] = useState("");
@@ -707,6 +714,15 @@ export function PaidScreen({
       setDownloading(false);
     }
   }
+
+  useEffect(() => {
+    if (autoDownload) {
+      void downloadBill().finally(() => onAutoDownloadHandled?.());
+    }
+    // Run once on mount only — autoDownload reflects a one-time user choice made
+    // right before this screen was opened, not a value to react to on every change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
   const serviceCharge = totalSubtotal * (settings.serviceCharge / 100);
   const tax           = totalSubtotal * (settings.taxRate / 100);

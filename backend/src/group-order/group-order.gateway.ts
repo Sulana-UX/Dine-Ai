@@ -229,23 +229,25 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
       return true;
     });
 
-    // Two different guests can type the same nickname. Since guestNickname is
-    // the sole identifier used to attribute cart items, order items, and
-    // itemized payments to a specific person, a collision would silently
-    // merge two strangers' bills together. De-dupe against everyone else
-    // currently live at this table and suffix if needed.
-    const takenByOthers = new Set(session.members.map((m) => m.nickname));
-    let resolvedNickname = nickname;
-    if (takenByOthers.has(resolvedNickname)) {
-      let n = 2;
-      while (takenByOthers.has(`${nickname} (${n})`)) n++;
-      resolvedNickname = `${nickname} (${n})`;
+    // Two different guests can't share a nickname while both are live at the
+    // table. Since guestNickname is the sole identifier used to attribute
+    // cart items, order items, and itemized payments to a specific person, a
+    // collision would silently merge two strangers' bills together. Reject
+    // the join outright and let the guest pick a different name — rather
+    // than silently renaming them, which would confuse split-bill attribution.
+    const takenByOthers = session.members.some((m) => m.nickname === nickname);
+    if (takenByOthers) {
       this.logger.warn(
-        `[group:join] nickname "${nickname}" already taken at table ${canonicalTableNumber} — resolved to "${resolvedNickname}"`,
+        `[group:join] rejected — "${nickname}" already taken at table ${canonicalTableNumber}`,
       );
+      socket.emit('group:nickname_taken', {
+        nickname,
+        message: `Someone at this table is already using the name "${nickname}". Please choose a different name.`,
+      });
+      return;
     }
 
-    session.members.push({ socketId: socket.id, nickname: resolvedNickname });
+    session.members.push({ socketId: socket.id, nickname });
     this.socketMap.set(socket.id, canonicalTableNumber);
 
     if (isNewSession) {
@@ -260,10 +262,10 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
       this.statusGateway.broadcastToStaff('table:seated', {
         tableNumber: canonicalTableNumber,
       });
-    } else if (!dbSession.members.includes(resolvedNickname)) {
+    } else if (!dbSession.members.includes(nickname)) {
       dbSession = await this.prisma.db.tableSession.update({
         where: { id: dbSession.id },
-        data: { members: { push: resolvedNickname } },
+        data: { members: { push: nickname } },
       });
     }
 
@@ -296,14 +298,11 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
 
     // Send current state only to the joining socket.
     // tableNumber is the canonical form — client must use this for all subsequent events.
-    // nickname is the resolved (possibly de-duplicated) form — the client must
-    // adopt it for all subsequent events so cart/order/payment attribution
-    // never collides with another guest at the same table.
     socket.emit('group:cart_synced', {
       cart: session.cart,
       sessionId: session.dbSessionId,
       tableNumber: canonicalTableNumber,
-      nickname: resolvedNickname,
+      nickname,
       activeOrder,
     });
 
@@ -315,7 +314,7 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
       });
 
     this.logger.log(
-      `[group:join] "${resolvedNickname}" · table ${canonicalTableNumber} · session ${dbSession.id} · ${session.members.length} member(s)`,
+      `[group:join] "${nickname}" · table ${canonicalTableNumber} · session ${dbSession.id} · ${session.members.length} member(s)`,
     );
   }
 

@@ -230,6 +230,7 @@ export default function LoginPage() {
                 </label>
                 <button
                   type="button"
+                  onClick={() => router.push("/forgot-password")}
                   className="text-[11px] font-medium text-slate-400 hover:text-[#f97316] transition-colors duration-150"
                 >
                   Forgot Password?

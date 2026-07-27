@@ -9,6 +9,13 @@ export class AppController {
     private readonly prisma: PrismaService,
   ) {}
 
+  // GET /api/v1/health — liveness check for the hosting platform and uptime pingers.
+  // Deliberately does not touch the database, so it stays fast even if Supabase is cold.
+  @Get('health')
+  getHealth() {
+    return { status: 'ok' };
+  }
+
   // GET /api/v1/public/menu — no auth, customer PWA
   @Get('public/menu')
   getPublicMenu() {

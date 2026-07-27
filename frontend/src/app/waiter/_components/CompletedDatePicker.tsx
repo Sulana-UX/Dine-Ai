@@ -73,9 +73,9 @@ export function CompletedDatePicker({ value, onChange }: Props) {
     <div className="relative" ref={popRef}>
       <button
         onClick={() => (open ? setOpen(false) : openPicker())}
-        className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+        className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-gradient-to-b from-white to-slate-50 dark:from-slate-800 dark:to-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700/60 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_6px_14px_-8px_rgba(15,23,42,0.15)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.25),0_6px_14px_-8px_rgba(0,0,0,0.45)] transition-colors"
       >
-        <CalendarDays className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" strokeWidth={2} />
+        <CalendarDays className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" strokeWidth={2} />
         <span className="text-[12px] font-bold text-slate-700 dark:text-slate-200">
           {labelFor(value)}
         </span>

@@ -28,4 +28,24 @@ export class FeedbackRepository {
       },
     });
   }
+
+  async findAllFeedback() {
+    return this.prisma.db.activityLog.findMany({
+      where: { action: 'CUSTOMER_FEEDBACK' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, details: true, createdAt: true },
+    });
+  }
+
+  /** Every OrderItem→chef pairing for the given orders, for attributing feedback to whoever cooked it. */
+  async findChefsByOrderIds(orderIds: number[]) {
+    if (orderIds.length === 0) return [];
+    return this.prisma.db.orderItem.findMany({
+      where: { orderId: { in: orderIds }, assignedChefId: { not: null } },
+      select: {
+        orderId: true,
+        User: { select: { name: true } },
+      },
+    });
+  }
 }

@@ -47,16 +47,18 @@ export function TableOverviewView({
       </div>
 
       {fetchStatus === "loading" && (
-        <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400 dark:text-slate-500">
-          <Loader2 className="w-7 h-7 animate-spin" strokeWidth={1.5} />
-          <p className="text-sm font-medium">Loading tables…</p>
+        <div className="flex flex-col items-center justify-center py-20 gap-4 text-slate-400 dark:text-slate-500">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-50 to-white dark:from-slate-800 dark:to-slate-800/60 border border-orange-100 dark:border-slate-700 shadow-[0_8px_20px_-8px_rgba(249,115,22,0.25)] flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-[#f97316]" strokeWidth={2} />
+          </div>
+          <p className="text-[13px] font-semibold">Loading tables…</p>
         </div>
       )}
 
       {fetchStatus === "error" && (
         <div className="flex flex-col items-center justify-center py-16 gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
-            <WifiOff className="w-6 h-6 text-red-400 dark:text-red-500" strokeWidth={1.5} />
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-50 to-white dark:from-slate-800 dark:to-slate-800/60 border border-red-100 dark:border-red-900/30 shadow-[0_8px_20px_-8px_rgba(239,68,68,0.25)] flex items-center justify-center">
+            <WifiOff className="w-6 h-6 text-red-400 dark:text-red-500" strokeWidth={1.75} />
           </div>
           <div className="text-center">
             <p className="text-[14px] font-bold text-slate-700 dark:text-slate-300">Couldn&apos;t load tables</p>
@@ -64,7 +66,7 @@ export function TableOverviewView({
           </div>
           <button
             onClick={onRefresh}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-sm"
           >
             <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.5} />
             Retry
@@ -74,9 +76,9 @@ export function TableOverviewView({
 
       {fetchStatus === "ready" && (
         tables.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <div className="w-16 h-16 rounded-3xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-              <LayoutGrid className="w-8 h-8 text-slate-400 dark:text-slate-500" strokeWidth={1.5} />
+          <div className="flex flex-col items-center justify-center py-20 gap-4">
+            <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-orange-50 to-white dark:from-slate-800 dark:to-slate-800/60 border border-orange-100 dark:border-slate-700 shadow-[0_10px_24px_-10px_rgba(249,115,22,0.25)] flex items-center justify-center">
+              <LayoutGrid className="w-7 h-7 text-[#f97316]" strokeWidth={1.75} />
             </div>
             <p className="text-[15px] font-bold text-slate-700 dark:text-slate-300">No active tables</p>
             <p className="text-[13px] text-slate-400 dark:text-slate-500 text-center max-w-xs">
@@ -84,7 +86,7 @@ export function TableOverviewView({
             </p>
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {sortOverview(tables).map((table) => (
               <TableOverviewCard
                 key={table.id}
