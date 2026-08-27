@@ -380,7 +380,7 @@ export default function KDSDashboard() {
       />
 
       {/* ── Content area (below header) ───────────────────────────────────── */}
-      <div className="flex-1 min-h-0 flex flex-col pt-14">
+      <div className="flex-1 min-h-0 flex flex-col pt-16">
 
         {/* ── VIEW: Active Orders ───────────────────────────────────────── */}
         {view === "orders" && (
