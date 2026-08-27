@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import PwaInstallPrompt from "./PwaInstallPrompt";
 
 export default function StaffPwaRegister() {
   useEffect(() => {
@@ -21,5 +22,5 @@ export default function StaffPwaRegister() {
     });
   }, []);
 
-  return null;
+  return <PwaInstallPrompt />;
 }
