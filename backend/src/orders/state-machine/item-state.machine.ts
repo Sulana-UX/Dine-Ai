@@ -3,8 +3,8 @@ import { ItemStatus } from '@prisma/client';
 
 // Valid forward transitions in the order lifecycle
 const TRANSITIONS = new Map<ItemStatus, ItemStatus[]>([
-  [ItemStatus.PENDING, [ItemStatus.QUEUED]],
-  [ItemStatus.QUEUED, [ItemStatus.COOKING]],
+  [ItemStatus.PENDING, [ItemStatus.COOKING, ItemStatus.READY, ItemStatus.QUEUED]],
+  [ItemStatus.QUEUED, [ItemStatus.COOKING, ItemStatus.READY]],
   [ItemStatus.COOKING, [ItemStatus.READY]],
   [ItemStatus.READY, [ItemStatus.SERVED]],
   [ItemStatus.SERVED, []],

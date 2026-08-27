@@ -298,7 +298,8 @@ export class OrdersRepository {
       data: {
         status,
         ...(timestampField ? { [timestampField]: now } : {}),
-        ...(isReady ? { readyAt: now } : {}),
+        ...(status === ItemStatus.COOKING ? { acceptedAt: now, cookingAt: now } : {}),
+        ...(isReady ? { readyAt: now, completedAt: now } : {}),
       },
     });
   }

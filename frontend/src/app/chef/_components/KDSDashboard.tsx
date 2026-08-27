@@ -59,7 +59,7 @@ function buildChefProfile(user: AuthUser, shiftStart: Date): ChefProfile {
 const STATIONS: Station[] = ["HOT", "COLD", "PASTRY"];
 
 const NEXT_STATUS: Record<string, string> = {
-  PENDING: "QUEUED", QUEUED: "COOKING", COOKING: "READY", READY: "SERVED",
+  PENDING: "COOKING", QUEUED: "COOKING", COOKING: "READY", READY: "SERVED",
 };
 
 function fmtShift(start: Date, now: number) {
@@ -270,33 +270,25 @@ export default function KDSDashboard() {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
-  // Accept = chef taps card → all PENDING items in the batch move to QUEUED
+  // Accept = chef taps card → all PENDING items in the batch move directly to COOKING (Click 1: Start Cooking)
   const acceptBatch = useCallback((batchKey: string) => {
     const batch = batchedCards.find((b) => b.batchKey === batchKey);
     if (!batch) return;
     const idSet = new Set(batch.itemIds);
     liveQueue
-      .filter((i) => idSet.has(i.id) && i.status === "PENDING")
-      .forEach((i) => socketRef.current?.emit("item:transition", { itemId: i.id, toStatus: "QUEUED" }));
+      .filter((i) => idSet.has(i.id) && (i.status === "PENDING" || i.status === "QUEUED"))
+      .forEach((i) => socketRef.current?.emit("item:transition", { itemId: i.id, toStatus: "COOKING" }));
   }, [batchedCards, liveQueue, socketRef]);
 
-  // Bump = swipe → drive item to READY in one tap.
-  // QUEUED items emit COOKING then READY back-to-back; socket events are ordered
-  // so the backend processes them sequentially without a race.
+  // Bump = chef finishes cooking → moves directly to READY in 1 tap (Click 2: Ready for Waiter)
   const bumpBatch = useCallback((batchKey: string) => {
     const batch = batchedCards.find((b) => b.batchKey === batchKey);
     if (!batch) return;
     const idSet = new Set(batch.itemIds);
     liveQueue
-      .filter((i) => idSet.has(i.id) && i.status !== "SERVED")
+      .filter((i) => idSet.has(i.id) && i.status !== "SERVED" && i.status !== "READY")
       .forEach((i) => {
-        if (i.status === "QUEUED") {
-          socketRef.current?.emit("item:transition", { itemId: i.id, toStatus: "COOKING" });
-          socketRef.current?.emit("item:transition", { itemId: i.id, toStatus: "READY" });
-        } else {
-          const toStatus = NEXT_STATUS[i.status];
-          if (toStatus) socketRef.current?.emit("item:transition", { itemId: i.id, toStatus });
-        }
+        socketRef.current?.emit("item:transition", { itemId: i.id, toStatus: "READY" });
       });
   }, [batchedCards, liveQueue, socketRef]);
 

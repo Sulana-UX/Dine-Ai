@@ -157,7 +157,7 @@ export default function OrderCard({
             >
               <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
               <span className="text-[11px] font-black uppercase tracking-[0.12em]">
-                Tap to Bump
+                Mark Ready & Bump
               </span>
             </button>
           )}
