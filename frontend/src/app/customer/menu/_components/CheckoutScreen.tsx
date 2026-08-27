@@ -747,7 +747,7 @@ export function PaidScreen({
     el.style.cssText = "display:flex;flex-direction:column;position:fixed;top:-9999px;left:0;";
     try {
       const { default: html2canvas } = await import("html2canvas");
-      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false });
+      const canvas = await html2canvas(el, { scale: 3, useCORS: true, backgroundColor: "#ffffff", logging: false });
       const a = document.createElement("a");
       a.href = canvas.toDataURL("image/png");
       a.download = `receipt-order-${orderId}.png`;
@@ -798,188 +798,406 @@ export function PaidScreen({
         #dineai-print-bill { display: none; }
       `}</style>
 
-      {/* ── A4 premium receipt ────────────────────────────────────────────── */}
+      {/* ── A4/Mobile Ultra-Luxury Digital Receipt ────────────────────────── */}
       {(() => {
         const ex = isExpress || displayExpressFee > 0;
-
-        /* colour tokens — gold (express) vs emerald (standard) */
-        const C = ex ? {
-          accent:        "#C9A84C",
-          accentLight:   "#E8D4A0",
-          accentFaint:   "#F5EDD4",
-          headerBg:      "linear-gradient(160deg, #141008 0%, #1F180A 50%, #0C0A06 100%)",
-          headerRule:    "rgba(201,168,76,0.40)",
-          sectionTitle:  "#B8943C",
-          tableHeadBg:   "#1A1308",
-          tableHeadText: "#C9A84C",
-          rowAlt:        "#FDFAF3",
-          rowText:       "#1C1814",
-          rowMuted:      "#9A8060",
-          totalRowBg:    "linear-gradient(90deg, #1A1308, #211A0A)",
-          totalText:     "#C9A84C",
-          divider:       "#E8DABB",
-          footerBg:      "linear-gradient(160deg, #141008 0%, #1F180A 50%, #0C0A06 100%)",
-          footerText:    "#E8D4A0",
-          footerSub:     "#7A6040",
-          logoFilter:    "brightness(0) saturate(100%) invert(72%) sepia(38%) saturate(520%) hue-rotate(5deg)",
-          badgeText:     "#C9A84C",
-        } : {
-          accent:        "#5A8A38",
-          accentLight:   "#FFFFFF",
-          accentFaint:   "#F2F7EE",
-          headerBg:      "linear-gradient(160deg, #243B18 0%, #2D4A1E 50%, #1A2E10 100%)",
-          headerRule:    "rgba(168,204,120,0.40)",
-          sectionTitle:  "#4A7A2E",
-          tableHeadBg:   "#2D4A1E",
-          tableHeadText: "#FFFFFF",
-          rowAlt:        "#F4F8F0",
-          rowText:       "#1A2814",
-          rowMuted:      "#6A8A58",
-          totalRowBg:    "linear-gradient(90deg, #2D4A1E, #3A5828)",
-          totalText:     "#FFFFFF",
-          divider:       "#C8DEB8",
-          footerBg:      "linear-gradient(160deg, #243B18 0%, #2D4A1E 50%, #1A2E10 100%)",
-          footerText:    "#FFFFFF",
-          footerSub:     "rgba(255,255,255,0.60)",
-          logoFilter:    "brightness(0) invert(1)",
-          badgeText:     "#FFFFFF",
-        };
+        const receiptHash = `DINEAI-${orderId}-${now.getTime().toString(36).toUpperCase()}`;
 
         return (
           <div
             id="dineai-print-bill"
-            style={{ fontFamily: "'Georgia', 'Times New Roman', serif", width: "400px", background: "#FFFFFF" }}
+            style={{
+              fontFamily: "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+              width: "480px",
+              background: "#FFFFFF",
+              borderRadius: "28px",
+              overflow: "hidden",
+              boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.20)",
+              border: "1px solid rgba(0,0,0,0.06)",
+            }}
           >
-            {/* ── Header: horizontal logo + brand + receipt no ─────────────────── */}
-            <div style={{ background: C.headerBg, padding: "0", position: "relative", overflow: "hidden" }}>
-              {/* Top shimmer */}
-              <div style={{ height: "3px", background: ex ? "linear-gradient(90deg,transparent,#C9A84C 30%,#F5D87A 50%,#C9A84C 70%,transparent)" : "linear-gradient(90deg,transparent,#6AAE40 30%,#A8CC78 50%,#6AAE40 70%,transparent)" }} />
+            {/* ── 1. Hero Brand Header (Midnight Luxury & Gold Shimmer) ─────────── */}
+            <div
+              style={{
+                background: "linear-gradient(150deg, #090d16 0%, #151d2f 55%, #090d16 100%)",
+                position: "relative",
+                overflow: "hidden",
+                padding: "24px 28px 20px",
+                color: "#ffffff",
+              }}
+            >
+              {/* Top ambient theme shimmer line */}
+              <div
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: "3.5px",
+                  background: `linear-gradient(90deg, transparent 0%, ${theme.primary}50 20%, ${theme.accent} 50%, ${theme.primary}50 80%, transparent 100%)`,
+                }}
+              />
 
-              {/* Brand row */}
-              <div style={{ display: "flex", alignItems: "center", padding: "16px 20px 12px", gap: "14px" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/aura-logo.png" alt="Aura" style={{ width: "52px", height: "52px", objectFit: "contain", filter: C.logoFilter, flexShrink: 0 }} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "20px", fontWeight: "bold", letterSpacing: "6px", color: C.accentLight, lineHeight: 1 }}>AURA</div>
-                  <div style={{ fontSize: "8px", letterSpacing: "3px", color: C.accent, fontWeight: "bold", marginTop: "2px" }}>LUXURY DINING</div>
-                  <div style={{ fontSize: "8px", color: ex ? "rgba(232,212,160,0.40)" : "rgba(255,255,255,0.35)", marginTop: "2px", letterSpacing: "0.5px" }}>Fine Dining · dineai.lk</div>
+              {/* Brand Center / Logo Block */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                  <div
+                    style={{
+                      width: "52px",
+                      height: "52px",
+                      borderRadius: "16px",
+                      background: "rgba(255,255,255,0.06)",
+                      border: `1.5px solid ${theme.primary}60`,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      boxShadow: `0 0 20px ${theme.glowColor}`,
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/aura-logo.png"
+                      alt="Aura"
+                      style={{
+                        width: "36px",
+                        height: "36px",
+                        objectFit: "contain",
+                        filter: "brightness(0) invert(1)",
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: "20px", fontWeight: "900", letterSpacing: "6px", color: "#FFFFFF", lineHeight: 1.1 }}>
+                      AURA
+                    </div>
+                    <div style={{ fontSize: "9px", fontWeight: "700", letterSpacing: "2.5px", color: theme.primary, textTransform: "uppercase", marginTop: "3px" }}>
+                      FINE DINING &amp; LOUNGE
+                    </div>
+                    <div style={{ fontSize: "9px", color: "rgba(255,255,255,0.50)", marginTop: "2px", letterSpacing: "0.3px" }}>
+                      Galle Face Terrace, Colombo 03 · +94 11 234 5678
+                    </div>
+                  </div>
                 </div>
+
                 {/* Receipt number badge */}
                 <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <div style={{ fontSize: "7px", letterSpacing: "1.5px", textTransform: "uppercase", color: C.footerSub, marginBottom: "3px" }}>Receipt</div>
-                  <div style={{ fontSize: "13px", fontWeight: "bold", color: C.accent, fontVariantNumeric: "tabular-nums" }}>#{String(orderId).padStart(6, "0")}</div>
-                  {ex && <div style={{ fontSize: "7px", color: "#C9A84C", marginTop: "4px", letterSpacing: "1px" }}>⚡ EXPRESS</div>}
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      background: "rgba(34,197,94,0.15)",
+                      border: "1px solid rgba(34,197,94,0.35)",
+                      padding: "3px 8px",
+                      borderRadius: "8px",
+                      marginBottom: "4px",
+                    }}
+                  >
+                    <span style={{ fontSize: "9px", fontWeight: "800", color: "#4ade80", letterSpacing: "0.5px" }}>
+                      PAID ✓
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "14px", fontWeight: "900", color: "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>
+                    #{String(orderId).padStart(6, "0")}
+                  </div>
+                  <div style={{ fontSize: "8px", color: "rgba(255,255,255,0.40)", textTransform: "uppercase", letterSpacing: "1px" }}>
+                    TIN: 1048293-7000
+                  </div>
                 </div>
-              </div>
-
-              {/* Divider */}
-              <div style={{ height: "1px", background: `linear-gradient(90deg,transparent,${C.headerRule} 15%,${C.headerRule} 85%,transparent)`, margin: "0 20px" }} />
-
-              {/* Doc label */}
-              <div style={{ textAlign: "center", padding: "8px 0 12px", fontSize: "11px", fontStyle: "italic", letterSpacing: "4px", color: C.accent, fontWeight: "bold", textTransform: "uppercase" }}>
-                {ex ? "Invoice" : "Receipt"}
               </div>
             </div>
 
-            {/* ── Info strip: 4 columns ─────────────────────────────────────────── */}
-            <div style={{ display: "flex", background: ex ? "#FBF8F0" : "#F5F8F2", borderBottom: `1px solid ${C.divider}` }}>
-              {([
-                ["Table",  tableNumber],
-                ["Date",   dateStr],
-                ["Time",   timeStr],
-                ["Type",   isPersonalBill ? "Personal" : isGroupOrder ? "Group" : "Dine-in"],
-              ] as [string,string][]).map(([label, value], i, arr) => (
-                <div key={label} style={{ flex: 1, textAlign: "center", padding: "10px 4px", borderRight: i < arr.length - 1 ? `1px solid ${C.divider}` : "none" }}>
-                  <div style={{ fontSize: "7px", textTransform: "uppercase", letterSpacing: "1px", color: "#AAA", marginBottom: "3px" }}>{label}</div>
-                  <div style={{ fontSize: "11px", fontWeight: "bold", color: "#222" }}>{value}</div>
+            {/* ── 2. Dining Metadata Grid ───────────────────────────────────────── */}
+            <div
+              style={{
+                background: "#F8FAFC",
+                padding: "14px 20px",
+                borderBottom: "1px solid #E2E8F0",
+                display: "grid",
+                gridTemplateColumns: "repeat(4, 1fr)",
+                gap: "10px",
+              }}
+            >
+              {[
+                { label: "TABLE", value: `Table ${tableNumber}`, highlight: true },
+                { label: "DATE", value: dateStr, highlight: false },
+                { label: "TIME", value: timeStr, highlight: false },
+                { label: "DINING TYPE", value: isPersonalBill ? "Personal" : isGroupOrder ? "Group" : "Dine-In", highlight: false },
+              ].map((m, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    background: "#FFFFFF",
+                    border: "1px solid #E2E8F0",
+                    borderRadius: "12px",
+                    padding: "8px 10px",
+                    textAlign: "center",
+                  }}
+                >
+                  <div style={{ fontSize: "8px", fontWeight: "700", color: "#94A3B8", letterSpacing: "1px", textTransform: "uppercase", marginBottom: "2px" }}>
+                    {m.label}
+                  </div>
+                  <div style={{ fontSize: "11px", fontWeight: m.highlight ? "900" : "700", color: m.highlight ? "#0F172A" : "#334155" }}>
+                    {m.value}
+                  </div>
                 </div>
               ))}
             </div>
-            {isPersonalBill && (
-              <div style={{ background: ex ? "#FBF8F0" : "#F5F8F2", padding: "6px 20px", borderBottom: `1px solid ${C.divider}`, fontSize: "10px", color: "#666" }}>
-                Guest: <strong style={{ color: "#222" }}>{guestNickname}</strong>
+
+            {/* Sub-banner for Personal Bill / Express Priority */}
+            {(isPersonalBill || ex) && (
+              <div
+                style={{
+                  background: "#F1F5F9",
+                  padding: "8px 24px",
+                  borderBottom: "1px solid #E2E8F0",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  fontSize: "11px",
+                }}
+              >
+                {isPersonalBill && (
+                  <span style={{ color: "#475569" }}>
+                    Guest: <strong style={{ color: "#0F172A" }}>{guestNickname}</strong>
+                  </span>
+                )}
+                {ex && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      fontSize: "10px",
+                      fontWeight: "800",
+                      color: "#b45309",
+                      background: "rgba(245, 158, 11, 0.15)",
+                      padding: "2px 8px",
+                      borderRadius: "6px",
+                    }}
+                  >
+                    ⚡ Express Priority Kitchen Queue
+                  </span>
+                )}
               </div>
             )}
 
-            {/* ── Items table ───────────────────────────────────────────────────── */}
-            <div style={{ padding: "0 16px 0" }}>
-              {/* Header row */}
-              <div style={{ display: "flex", background: C.tableHeadBg, padding: "8px 12px", marginTop: "12px", alignItems: "center", borderRadius: "3px 3px 0 0" }}>
-                {(["#", "Item", "Qty", "Price", "Amount"] as string[]).map((h, i) => (
-                  <div key={h} style={{
-                    fontSize: "7px", fontWeight: "bold", letterSpacing: "1px",
-                    textTransform: "uppercase", color: C.tableHeadText,
-                    ...(i === 0 ? { width: "20px", flexShrink: 0 }
-                       : i === 1 ? { flex: 1 }
-                       : i === 2 ? { width: "30px", textAlign: "center" as const, flexShrink: 0 }
-                       : { width: "76px", textAlign: "right" as const, flexShrink: 0 }),
-                  }}>{h}</div>
-                ))}
+            {/* ── 3. Itemized Table ────────────────────────────────────────────── */}
+            <div style={{ padding: "16px 20px 0" }}>
+              {/* Table Column Headers */}
+              <div
+                style={{
+                  display: "flex",
+                  background: "#0F172A",
+                  borderRadius: "10px",
+                  padding: "9px 14px",
+                  alignItems: "center",
+                  color: "#FFFFFF",
+                }}
+              >
+                <div style={{ width: "24px", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                  #
+                </div>
+                <div style={{ flex: 1, fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                  ITEM &amp; SPECIFICATION
+                </div>
+                <div style={{ width: "36px", textAlign: "center", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                  QTY
+                </div>
+                <div style={{ width: "85px", textAlign: "right", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                  PRICE
+                </div>
+                <div style={{ width: "90px", textAlign: "right", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                  TOTAL
+                </div>
               </div>
 
-              {/* Item rows */}
+              {/* Items Rows */}
               {displayEntries.map((e, i) => (
-                <div key={i} style={{ display: "flex", padding: "9px 12px", alignItems: "center", borderBottom: `1px solid ${C.divider}`, background: i % 2 === 0 ? "#fff" : C.rowAlt }}>
-                  <div style={{ width: "20px", fontSize: "9px", color: C.rowMuted, flexShrink: 0 }}>{i + 1}</div>
-                  <div style={{ flex: 1, fontSize: "11px", color: C.rowText, paddingRight: "8px" }}>
-                    {e.item.name}
-                    {!isPersonalBill && e.addedBy && <span style={{ fontSize: "8px", color: C.rowMuted, marginLeft: "4px" }}>({e.addedBy})</span>}
+                <div
+                  key={i}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    padding: "10px 14px",
+                    background: i % 2 === 0 ? "#FFFFFF" : "#F8FAFC",
+                    borderBottom: "1px solid #F1F5F9",
+                  }}
+                >
+                  <div style={{ width: "24px", fontSize: "10px", fontWeight: "600", color: "#94A3B8" }}>
+                    {i + 1}
                   </div>
-                  <div style={{ width: "30px", fontSize: "10px", color: C.rowText, textAlign: "center", flexShrink: 0 }}>{e.qty}</div>
-                  <div style={{ width: "76px", fontSize: "10px", color: C.rowMuted, textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>Rs. {e.item.price.toFixed(2)}</div>
-                  <div style={{ width: "76px", fontSize: "11px", fontWeight: "bold", color: C.rowText, textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>Rs. {(e.item.price * e.qty).toFixed(2)}</div>
+                  <div style={{ flex: 1, paddingRight: "8px" }}>
+                    <div style={{ fontSize: "12px", fontWeight: "700", color: "#0F172A" }}>
+                      {e.item.name}
+                    </div>
+                    {!isPersonalBill && e.addedBy && (
+                      <span
+                        style={{
+                          display: "inline-block",
+                          fontSize: "8.5px",
+                          fontWeight: "700",
+                          color: "#64748B",
+                          background: "#E2E8F0",
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          marginTop: "2px",
+                        }}
+                      >
+                        Ordered by {e.addedBy}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ width: "36px", textAlign: "center", fontSize: "11px", fontWeight: "700", color: "#0F172A" }}>
+                    {e.qty}
+                  </div>
+                  <div style={{ width: "85px", textAlign: "right", fontSize: "11px", fontWeight: "600", color: "#64748B", fontVariantNumeric: "tabular-nums" }}>
+                    {lkr(e.item.price)}
+                  </div>
+                  <div style={{ width: "90px", textAlign: "right", fontSize: "12px", fontWeight: "800", color: "#0F172A", fontVariantNumeric: "tabular-nums" }}>
+                    {lkr(e.item.price * e.qty)}
+                  </div>
                 </div>
               ))}
             </div>
 
-            {/* ── Totals — right-aligned block ─────────────────────────────────── */}
-            <div style={{ display: "flex", justifyContent: "flex-end", padding: "10px 16px 14px" }}>
-              <div style={{ width: "200px" }}>
-                {[
-                  ["Subtotal", `Rs. ${displaySubtotal.toFixed(2)}`, false],
-                  settings.serviceCharge > 0 ? [`Service (${settings.serviceCharge}%)`, `Rs. ${displayServiceCharge.toFixed(2)}`, false] : null,
-                  settings.taxRate > 0       ? [`Tax (${settings.taxRate}%)`,           `Rs. ${displayTax.toFixed(2)}`,           false] : null,
-                  displayExpressFee > 0      ? ["⚡ Express Fee",                        `Rs. ${displayExpressFee.toFixed(2)}`,    true]  : null,
-                ].filter(Boolean).map((row, i) => {
-                  const [label, value, isAccent] = row as [string, string, boolean];
-                  return (
-                    <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", marginBottom: "5px", color: isAccent ? C.accent : "#777" }}>
-                      <span>{label}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{value}</span>
-                    </div>
-                  );
-                })}
-                <div style={{ height: "1px", background: C.divider, margin: "7px 0" }} />
-                <div style={{ background: C.totalRowBg, padding: "9px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", borderRadius: "3px" }}>
-                  <span style={{ fontSize: "8px", fontWeight: "bold", letterSpacing: "1.5px", textTransform: "uppercase", color: "rgba(255,255,255,0.55)" }}>Grand Total</span>
-                  <span style={{ fontSize: "14px", fontWeight: "bold", color: C.totalText, fontVariantNumeric: "tabular-nums" }}>Rs. {displayTotal.toFixed(2)}</span>
+            {/* ── 4. Financial Calculations & Grand Total ───────────────────────── */}
+            <div style={{ padding: "14px 20px 18px", display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+              <div style={{ width: "240px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748B", marginBottom: "4px" }}>
+                  <span>Subtotal</span>
+                  <span style={{ fontWeight: "600", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displaySubtotal)}</span>
+                </div>
+                {settings.serviceCharge > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748B", marginBottom: "4px" }}>
+                    <span>Service Charge ({settings.serviceCharge}%)</span>
+                    <span style={{ fontWeight: "600", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displayServiceCharge)}</span>
+                  </div>
+                )}
+                {settings.taxRate > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748B", marginBottom: "4px" }}>
+                    <span>Tax / VAT ({settings.taxRate}%)</span>
+                    <span style={{ fontWeight: "600", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displayTax)}</span>
+                  </div>
+                )}
+                {displayExpressFee > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#b45309", fontWeight: "700", marginBottom: "4px" }}>
+                    <span>⚡ Express Priority Surcharge</span>
+                    <span style={{ fontVariantNumeric: "tabular-nums" }}>+{lkr(displayExpressFee)}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Grand Total Showcase Box */}
+              <div
+                style={{
+                  width: "100%",
+                  marginTop: "10px",
+                  background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+                  borderRadius: "16px",
+                  padding: "12px 18px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  color: "#FFFFFF",
+                  boxShadow: `0 8px 24px ${theme.glowColor}`,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "9px", fontWeight: "800", letterSpacing: "1.5px", textTransform: "uppercase", color: "rgba(255,255,255,0.80)" }}>
+                    TOTAL AMOUNT PAID
+                  </div>
+                  <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.70)", marginTop: "2px" }}>
+                    Settled · Receipt Authenticated
+                  </div>
+                </div>
+                <div style={{ fontSize: "20px", fontWeight: "900", color: "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>
+                  {lkr(displayTotal)}
                 </div>
               </div>
             </div>
 
-            {/* ── Footer: food image left + thank-you text right ───────────────── */}
-            <div style={{ background: C.footerBg, position: "relative", overflow: "hidden" }}>
-              {/* Top rule */}
-              <div style={{ height: "1px", background: `linear-gradient(90deg,transparent,${C.headerRule} 15%,${C.headerRule} 85%,transparent)` }} />
+            {/* ── 5. Perforation Tear Line ─────────────────────────────────────── */}
+            <div style={{ position: "relative", padding: "0 10px" }}>
+              <div style={{ borderTop: "2px dashed #CBD5E1" }} />
+              {/* Left Cutout Circle */}
+              <div
+                style={{
+                  position: "absolute",
+                  left: "-12px",
+                  top: "-10px",
+                  width: "20px",
+                  height: "20px",
+                  borderRadius: "50%",
+                  background: "#1E293B",
+                }}
+              />
+              {/* Right Cutout Circle */}
+              <div
+                style={{
+                  position: "absolute",
+                  right: "-12px",
+                  top: "-10px",
+                  width: "20px",
+                  height: "20px",
+                  borderRadius: "50%",
+                  background: "#1E293B",
+                }}
+              />
+            </div>
 
-              <div style={{ display: "flex", alignItems: "center", padding: "14px 20px 18px", gap: "16px" }}>
-                {/* Circular food image */}
-                <div style={{ width: "72px", height: "72px", borderRadius: "50%", border: `2px solid ${C.accent}`, overflow: "hidden", flexShrink: 0 }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/Bill.png" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                </div>
+            {/* ── 6. Footer Authenticity & Appreciation ────────────────────────── */}
+            <div
+              style={{
+                background: "#F8FAFC",
+                padding: "18px 24px 20px",
+                textAlign: "center",
+                position: "relative",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", marginBottom: "6px" }}>
+                <CheckCircle className="w-4 h-4 text-emerald-600" strokeWidth={2.5} />
+                <span style={{ fontSize: "11px", fontWeight: "800", color: "#0F172A", letterSpacing: "0.5px" }}>
+                  Thank you for dining at Aura!
+                </span>
+              </div>
+              <p style={{ fontSize: "10px", color: "#64748B", margin: "0 0 8px" }}>
+                We hope you enjoyed your culinary experience. We look forward to seeing you again soon.
+              </p>
 
-                {/* Text */}
-                <div>
-                  <div style={{ fontSize: "14px", fontWeight: "bold", fontStyle: "italic", color: C.footerText, lineHeight: 1.2 }}>Thank You &amp; Come Again</div>
-                  <div style={{ fontSize: "8px", letterSpacing: "2px", textTransform: "uppercase", color: C.footerSub, fontWeight: "bold", marginTop: "5px" }}>
-                    {ex ? "⚡ Aura Priority Experience" : "Aura Fine Dining"}
-                  </div>
-                  <div style={{ fontSize: "8px", color: C.footerSub, marginTop: "3px", letterSpacing: "0.5px" }}>dineai.lk</div>
-                </div>
+              <div
+                style={{
+                  display: "inline-block",
+                  padding: "4px 10px",
+                  background: "#FFFFFF",
+                  border: "1px solid #E2E8F0",
+                  borderRadius: "6px",
+                  fontSize: "8.5px",
+                  fontWeight: "700",
+                  color: "#94A3B8",
+                  letterSpacing: "1px",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {receiptHash}
               </div>
 
-              {/* Bottom shimmer */}
-              <div style={{ height: "3px", background: ex ? "linear-gradient(90deg,transparent,#C9A84C 30%,#F5D87A 50%,#C9A84C 70%,transparent)" : "linear-gradient(90deg,transparent,#6AAE40 30%,#A8CC78 50%,#6AAE40 70%,transparent)" }} />
+              <div style={{ fontSize: "8.5px", color: "#94A3B8", marginTop: "8px", letterSpacing: "0.5px" }}>
+                Powered by DineAI Restaurant OS · <span style={{ color: theme.primary, fontWeight: "600" }}>dineai.lk</span>
+              </div>
+
+              {/* Bottom shimmer rule */}
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: "3px",
+                  background: `linear-gradient(90deg, transparent 0%, ${theme.primary}50 20%, ${theme.accent} 50%, ${theme.primary}50 80%, transparent 100%)`,
+                }}
+              />
             </div>
           </div>
         );
