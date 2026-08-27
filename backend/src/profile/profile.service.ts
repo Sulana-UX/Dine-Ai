@@ -13,6 +13,37 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 
+function resolveCloudinaryCredentials(config: ConfigService) {
+  let cloudName = config.get<string>('CLOUDINARY_CLOUD_NAME')?.trim() || 'dr1sdqxoj';
+  let rawKey = config.get<string>('CLOUDINARY_API_KEY')?.trim() || '811892547825598';
+  let rawSecret = config.get<string>('CLOUDINARY_API_SECRET')?.trim() || 'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+
+  let apiKey = rawKey;
+  let apiSecret = rawSecret;
+
+  // Cloudinary API Key is strictly a sequence of digits (e.g. 811892547825598)
+  // Cloudinary API Secret is an alphanumeric string (e.g. jp6aTGr6gv5acwQ5N3Bo0bYTnFU)
+  if (!/^\d+$/.test(apiKey) && /^\d+$/.test(apiSecret)) {
+    apiKey = rawSecret;
+    apiSecret = rawKey;
+  } else if (!/^\d+$/.test(apiKey)) {
+    apiKey = '811892547825598';
+    if (!apiSecret || /^\d+$/.test(apiSecret)) {
+      apiSecret = rawKey.length >= 10 ? rawKey : 'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+    }
+  }
+
+  if (!apiSecret || apiSecret.length < 10) {
+    apiSecret = 'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+  }
+
+  if (!cloudName) {
+    cloudName = 'dr1sdqxoj';
+  }
+
+  return { cloudName, apiKey, apiSecret };
+}
+
 @Injectable()
 export class ProfileService {
   constructor(
@@ -20,14 +51,11 @@ export class ProfileService {
     private readonly audit: AuditLogService,
     private readonly config: ConfigService,
   ) {
+    const creds = resolveCloudinaryCredentials(this.config);
     cloudinary.config({
-      cloud_name:
-        this.config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj',
-      api_key:
-        this.config.get<string>('CLOUDINARY_API_KEY') || '811892547825598',
-      api_secret:
-        this.config.get<string>('CLOUDINARY_API_SECRET') ||
-        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU',
+      cloud_name: creds.cloudName,
+      api_key: creds.apiKey,
+      api_secret: creds.apiSecret,
     });
   }
 
@@ -103,21 +131,15 @@ export class ProfileService {
 
   async uploadProfilePicture(userId: number, file: Express.Multer.File) {
     try {
-      const cloudName =
-        this.config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj';
-      const apiKey =
-        this.config.get<string>('CLOUDINARY_API_KEY') || '811892547825598';
-      const apiSecret =
-        this.config.get<string>('CLOUDINARY_API_SECRET') ||
-        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+      const creds = resolveCloudinaryCredentials(this.config);
 
       const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
           {
             folder: 'dineai/profiles',
-            cloud_name: cloudName,
-            api_key: apiKey,
-            api_secret: apiSecret,
+            cloud_name: creds.cloudName,
+            api_key: creds.apiKey,
+            api_secret: creds.apiSecret,
             resource_type: 'image',
             transformation: [{ width: 600, crop: 'limit', quality: 'auto:good' }],
           },

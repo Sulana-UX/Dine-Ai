@@ -18,6 +18,35 @@ export interface AiTagsResult {
   weatherTags: string[];
 }
 
+function resolveCloudinaryCredentials(config: ConfigService) {
+  let cloudName = config.get<string>('CLOUDINARY_CLOUD_NAME')?.trim() || 'dr1sdqxoj';
+  let rawKey = config.get<string>('CLOUDINARY_API_KEY')?.trim() || '811892547825598';
+  let rawSecret = config.get<string>('CLOUDINARY_API_SECRET')?.trim() || 'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+
+  let apiKey = rawKey;
+  let apiSecret = rawSecret;
+
+  if (!/^\d+$/.test(apiKey) && /^\d+$/.test(apiSecret)) {
+    apiKey = rawSecret;
+    apiSecret = rawKey;
+  } else if (!/^\d+$/.test(apiKey)) {
+    apiKey = '811892547825598';
+    if (!apiSecret || /^\d+$/.test(apiSecret)) {
+      apiSecret = rawKey.length >= 10 ? rawKey : 'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+    }
+  }
+
+  if (!apiSecret || apiSecret.length < 10) {
+    apiSecret = 'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+  }
+
+  if (!cloudName) {
+    cloudName = 'dr1sdqxoj';
+  }
+
+  return { cloudName, apiKey, apiSecret };
+}
+
 @Injectable()
 export class MenuService {
   private readonly aiServiceUrl: string;
@@ -32,12 +61,11 @@ export class MenuService {
       'http://localhost:8000',
     );
 
+    const creds = resolveCloudinaryCredentials(this.config);
     cloudinary.config({
-      cloud_name: config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj',
-      api_key: config.get<string>('CLOUDINARY_API_KEY') || '811892547825598',
-      api_secret:
-        config.get<string>('CLOUDINARY_API_SECRET') ||
-        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU',
+      cloud_name: creds.cloudName,
+      api_key: creds.apiKey,
+      api_secret: creds.apiSecret,
     });
   }
 
@@ -126,21 +154,15 @@ export class MenuService {
 
   async uploadImage(file: Express.Multer.File): Promise<{ imageUrl: string }> {
     try {
-      const cloudName =
-        this.config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj';
-      const apiKey =
-        this.config.get<string>('CLOUDINARY_API_KEY') || '811892547825598';
-      const apiSecret =
-        this.config.get<string>('CLOUDINARY_API_SECRET') ||
-        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
+      const creds = resolveCloudinaryCredentials(this.config);
 
       const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
           {
             folder: 'dineai/menu',
-            cloud_name: cloudName,
-            api_key: apiKey,
-            api_secret: apiSecret,
+            cloud_name: creds.cloudName,
+            api_key: creds.apiKey,
+            api_secret: creds.apiSecret,
             resource_type: 'image',
             transformation: [{ width: 800, crop: 'limit', quality: 'auto:good' }],
           },
