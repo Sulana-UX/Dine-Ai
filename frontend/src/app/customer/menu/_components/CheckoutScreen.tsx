@@ -746,75 +746,46 @@ export function PaidScreen({
     if (!el || downloading) return;
     setDownloading(true);
 
-    // Make element temporarily accessible to DOM rendering engine
-    el.style.cssText = "display: block !important; position: fixed !important; left: 0 !important; top: 0 !important; z-index: -9999 !important; opacity: 1 !important; visibility: visible !important; width: 480px !important; pointer-events: none !important;";
+    // Make A4 element temporarily accessible to DOM rendering engine
+    el.style.cssText = "display: flex !important; flex-direction: column !important; position: fixed !important; left: 0 !important; top: 0 !important; z-index: -9999 !important; opacity: 1 !important; visibility: visible !important; width: 794px !important; pointer-events: none !important;";
 
     try {
       // Allow browser reflow to compute layout & typography
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 180));
 
       const { default: html2canvas } = await import("html2canvas");
       const canvas = await html2canvas(el, {
-        scale: 3,
+        scale: 2.5,
         useCORS: true,
         allowTaint: true,
         backgroundColor: "#ffffff",
         logging: false,
         scrollX: 0,
         scrollY: 0,
-        windowWidth: 480,
+        windowWidth: 794,
       });
 
-      const fileName = `receipt-order-${orderId || "aura"}.png`;
+      // Export as official A4 PDF using jsPDF
+      const { default: jsPDF } = await import("jspdf");
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
 
-      if (canvas.toBlob) {
-        canvas.toBlob((blob) => {
-          if (!blob) {
-            triggerDataUrlDownload(canvas, fileName);
-            setDownloaded(true);
-            return;
-          }
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.style.display = "none";
-          link.href = url;
-          link.download = fileName;
-          document.body.appendChild(link);
-          link.click();
-          setDownloaded(true);
-          setTimeout(() => {
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-          }, 1000);
-        }, "image/png");
-      } else {
-        triggerDataUrlDownload(canvas, fileName);
-        setDownloaded(true);
-      }
+      const imgData = canvas.toDataURL("image/png");
+      const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, Math.min(pdfHeight, 297));
+      pdf.save(`AURA-Invoice-Order-${orderId || "aura"}.pdf`);
+      setDownloaded(true);
     } catch (err) {
-      console.error("Receipt canvas download failed, printing instead:", err);
+      console.error("A4 PDF generation failed, falling back to print:", err);
       window.print();
     } finally {
       el.style.cssText = "display: none !important;";
       setDownloading(false);
-    }
-  }
-
-  function triggerDataUrlDownload(canvas: HTMLCanvasElement, fileName: string) {
-    try {
-      const dataUrl = canvas.toDataURL("image/png");
-      const link = document.createElement("a");
-      link.style.display = "none";
-      link.href = dataUrl;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      setTimeout(() => {
-        document.body.removeChild(link);
-      }, 1000);
-    } catch (e) {
-      console.error("DataURL download failed:", e);
-      window.print();
     }
   }
 
@@ -847,19 +818,30 @@ export function PaidScreen({
 
   return (
     <>
-      {/* ── Print-only receipt ─────────────────────────────────────────────── */}
+      {/* ── Print-only A4 Styling ─────────────────────────────────────────── */}
       <style>{`
         @media print {
-          @page { margin: 0; size: 80mm auto; }
+          @page { margin: 0; size: A4 portrait; }
           body * { visibility: hidden; }
-          #dineai-print-bill { visibility: visible; display: block !important; position: fixed; inset: 0; overflow: visible; }
-          #dineai-print-bill * { visibility: visible; }
+          #dineai-print-bill {
+            visibility: visible !important;
+            display: flex !important;
+            flex-direction: column !important;
+            position: fixed !important;
+            inset: 0 !important;
+            width: 210mm !important;
+            min-height: 297mm !important;
+            margin: 0 auto !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+          }
+          #dineai-print-bill * { visibility: visible !important; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
         #dineai-print-bill { display: none; }
       `}</style>
 
-      {/* ── A4/Mobile Ultra-Luxury Digital Receipt ────────────────────────── */}
+      {/* ── Full A4 Luxury Dining Tax Invoice & Receipt ───────────────────── */}
       {(() => {
         const ex = isExpress || displayExpressFee > 0;
         const receiptHash = `DINEAI-${orderId}-${now.getTime().toString(36).toUpperCase()}`;
@@ -869,397 +851,453 @@ export function PaidScreen({
             id="dineai-print-bill"
             style={{
               fontFamily: "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-              width: "480px",
+              width: "794px",
+              minHeight: "1123px",
               background: "#FFFFFF",
-              borderRadius: "28px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              boxSizing: "border-box",
+              color: "#0F172A",
               overflow: "hidden",
-              boxShadow: "0 25px 60px -15px rgba(0, 0, 0, 0.20)",
-              border: "1px solid rgba(0,0,0,0.06)",
             }}
           >
-            {/* ── 1. Hero Brand Header (Midnight Luxury & Gold Shimmer) ─────────── */}
-            <div
-              style={{
-                background: "linear-gradient(150deg, #090d16 0%, #151d2f 55%, #090d16 100%)",
-                position: "relative",
-                overflow: "hidden",
-                padding: "24px 28px 20px",
-                color: "#ffffff",
-              }}
-            >
-              {/* Top ambient theme shimmer line */}
+            {/* Top Main Section */}
+            <div>
+              {/* ── 1. Top Luxury Brand Header (Midnight Slate & Gold Ambient Shimmer) */}
               <div
                 style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: "3.5px",
-                  background: `linear-gradient(90deg, transparent 0%, ${theme.primary}50 20%, ${theme.accent} 50%, ${theme.primary}50 80%, transparent 100%)`,
+                  background: "linear-gradient(145deg, #090D16 0%, #151D2F 55%, #090D16 100%)",
+                  padding: "36px 44px 28px",
+                  color: "#FFFFFF",
+                  position: "relative",
                 }}
-              />
+              >
+                {/* Top Theme Ambient Shimmer */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: "4px",
+                    background: `linear-gradient(90deg, transparent 0%, ${theme.primary}60 20%, ${theme.accent} 50%, ${theme.primary}60 80%, transparent 100%)`,
+                  }}
+                />
 
-              {/* Brand Center / Logo Block */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                  <div
-                    style={{
-                      width: "52px",
-                      height: "52px",
-                      borderRadius: "16px",
-                      background: "rgba(255,255,255,0.06)",
-                      border: `1.5px solid ${theme.primary}60`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                      boxShadow: `0 0 20px ${theme.glowColor}`,
-                    }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/aura-logo.png"
-                      alt="Aura"
-                      crossOrigin="anonymous"
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  {/* Brand Monogram & Title */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+                    <div
                       style={{
-                        width: "36px",
-                        height: "36px",
-                        objectFit: "contain",
-                        filter: "brightness(0) invert(1)",
+                        width: "68px",
+                        height: "68px",
+                        borderRadius: "20px",
+                        background: "rgba(255,255,255,0.06)",
+                        border: `2px solid ${theme.primary}60`,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        boxShadow: `0 0 25px ${theme.glowColor}`,
+                        flexShrink: 0,
                       }}
-                    />
-                  </div>
-                  <div>
-                    <div style={{ fontSize: "20px", fontWeight: "900", letterSpacing: "6px", color: "#FFFFFF", lineHeight: 1.1 }}>
-                      AURA
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/aura-logo.png"
+                        alt="Aura"
+                        crossOrigin="anonymous"
+                        style={{
+                          width: "48px",
+                          height: "48px",
+                          objectFit: "contain",
+                          filter: "brightness(0) invert(1)",
+                        }}
+                      />
                     </div>
-                    <div style={{ fontSize: "9px", fontWeight: "700", letterSpacing: "2.5px", color: theme.primary, textTransform: "uppercase", marginTop: "3px" }}>
-                      FINE DINING &amp; LOUNGE
-                    </div>
-                    <div style={{ fontSize: "9px", color: "rgba(255,255,255,0.50)", marginTop: "2px", letterSpacing: "0.3px" }}>
-                      Galle Face Terrace, Colombo 03 · +94 11 234 5678
-                    </div>
-                  </div>
-                </div>
 
-                {/* Receipt number badge */}
-                <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <div
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      background: "rgba(34,197,94,0.15)",
-                      border: "1px solid rgba(34,197,94,0.35)",
-                      padding: "3px 8px",
-                      borderRadius: "8px",
-                      marginBottom: "4px",
-                    }}
-                  >
-                    <span style={{ fontSize: "9px", fontWeight: "800", color: "#4ade80", letterSpacing: "0.5px" }}>
-                      PAID ✓
-                    </span>
+                    <div>
+                      <div style={{ fontSize: "28px", fontWeight: "900", letterSpacing: "8px", color: "#FFFFFF", lineHeight: 1.1 }}>
+                        AURA
+                      </div>
+                      <div style={{ fontSize: "11px", fontWeight: "800", letterSpacing: "3.5px", color: theme.primary, textTransform: "uppercase", marginTop: "4px" }}>
+                        FINE DINING &amp; COCKTAIL LOUNGE
+                      </div>
+                      <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.55)", marginTop: "4px", letterSpacing: "0.4px" }}>
+                        Galle Face Terrace, Colombo 03, Sri Lanka · +94 11 234 5678
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ fontSize: "14px", fontWeight: "900", color: "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>
-                    #{String(orderId).padStart(6, "0")}
-                  </div>
-                  <div style={{ fontSize: "8px", color: "rgba(255,255,255,0.40)", textTransform: "uppercase", letterSpacing: "1px" }}>
-                    TIN: 1048293-7000
+
+                  {/* Official Invoice Status Badge */}
+                  <div style={{ textAlign: "right" }}>
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        background: "rgba(34,197,94,0.15)",
+                        border: "1.5px solid rgba(34,197,94,0.40)",
+                        padding: "6px 14px",
+                        borderRadius: "10px",
+                        marginBottom: "6px",
+                      }}
+                    >
+                      <span style={{ fontSize: "12px", fontWeight: "900", color: "#4ADE80", letterSpacing: "1px" }}>
+                        PAID IN FULL ✓
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "18px", fontWeight: "900", color: "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>
+                      INVOICE #{String(orderId).padStart(6, "0")}
+                    </div>
+                    <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "1.2px", marginTop: "2px" }}>
+                      VAT/TIN: 1048293-7000 · REG: PV-89241
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* ── 2. Dining Metadata Grid ───────────────────────────────────────── */}
-            <div
-              style={{
-                background: "#F8FAFC",
-                padding: "14px 20px",
-                borderBottom: "1px solid #E2E8F0",
-                display: "grid",
-                gridTemplateColumns: "repeat(4, 1fr)",
-                gap: "10px",
-              }}
-            >
-              {[
-                { label: "TABLE", value: `Table ${tableNumber}`, highlight: true },
-                { label: "DATE", value: dateStr, highlight: false },
-                { label: "TIME", value: timeStr, highlight: false },
-                { label: "DINING TYPE", value: isPersonalBill ? "Personal" : isGroupOrder ? "Group" : "Dine-In", highlight: false },
-              ].map((m, idx) => (
+              {/* ── 2. Two-Column Metadata Information Grid ──────────────────────── */}
+              <div
+                style={{
+                  padding: "24px 44px 20px",
+                  background: "#F8FAFC",
+                  borderBottom: "1px solid #E2E8F0",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "24px",
+                }}
+              >
+                {/* Left: Dining & Guest Details */}
                 <div
-                  key={idx}
                   style={{
                     background: "#FFFFFF",
+                    borderRadius: "16px",
                     border: "1px solid #E2E8F0",
-                    borderRadius: "12px",
-                    padding: "8px 10px",
-                    textAlign: "center",
+                    padding: "16px 20px",
                   }}
                 >
-                  <div style={{ fontSize: "8px", fontWeight: "700", color: "#94A3B8", letterSpacing: "1px", textTransform: "uppercase", marginBottom: "2px" }}>
-                    {m.label}
+                  <div style={{ fontSize: "10px", fontWeight: "800", color: "#94A3B8", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "10px" }}>
+                    BILLED TO / DINING CONTEXT
                   </div>
-                  <div style={{ fontSize: "11px", fontWeight: m.highlight ? "900" : "700", color: m.highlight ? "#0F172A" : "#334155" }}>
-                    {m.value}
+                  <div style={{ display: "grid", gridTemplateColumns: "100px 1fr", rowGap: "8px", fontSize: "12px" }}>
+                    <span style={{ color: "#64748B", fontWeight: "600" }}>Table:</span>
+                    <span style={{ color: "#0F172A", fontWeight: "800" }}>Table {tableNumber}</span>
+
+                    <span style={{ color: "#64748B", fontWeight: "600" }}>Dining Mode:</span>
+                    <span style={{ color: "#0F172A", fontWeight: "700" }}>{isPersonalBill ? "Personal Bill" : isGroupOrder ? "Group Dining" : "Dine-In"}</span>
+
+                    {guestNickname && (
+                      <>
+                        <span style={{ color: "#64748B", fontWeight: "600" }}>Guest:</span>
+                        <span style={{ color: theme.primary, fontWeight: "800" }}>{guestNickname}</span>
+                      </>
+                    )}
+
+                    <span style={{ color: "#64748B", fontWeight: "600" }}>Service Host:</span>
+                    <span style={{ color: "#0F172A", fontWeight: "700" }}>Aura Floor Staff</span>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            {/* Sub-banner for Personal Bill / Express Priority */}
-            {(isPersonalBill || ex) && (
-              <div
-                style={{
-                  background: "#F1F5F9",
-                  padding: "8px 24px",
-                  borderBottom: "1px solid #E2E8F0",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  fontSize: "11px",
-                }}
-              >
-                {isPersonalBill && (
-                  <span style={{ color: "#475569" }}>
-                    Guest: <strong style={{ color: "#0F172A" }}>{guestNickname}</strong>
-                  </span>
-                )}
-                {ex && (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      fontSize: "10px",
-                      fontWeight: "800",
-                      color: "#b45309",
-                      background: "rgba(245, 158, 11, 0.15)",
-                      padding: "2px 8px",
-                      borderRadius: "6px",
-                    }}
-                  >
-                    ⚡ Express Priority Kitchen Queue
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* ── 3. Itemized Table ────────────────────────────────────────────── */}
-            <div style={{ padding: "16px 20px 0" }}>
-              {/* Table Column Headers */}
-              <div
-                style={{
-                  display: "flex",
-                  background: "#0F172A",
-                  borderRadius: "10px",
-                  padding: "9px 14px",
-                  alignItems: "center",
-                  color: "#FFFFFF",
-                }}
-              >
-                <div style={{ width: "24px", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
-                  #
-                </div>
-                <div style={{ flex: 1, fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
-                  ITEM &amp; SPECIFICATION
-                </div>
-                <div style={{ width: "36px", textAlign: "center", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
-                  QTY
-                </div>
-                <div style={{ width: "85px", textAlign: "right", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
-                  PRICE
-                </div>
-                <div style={{ width: "90px", textAlign: "right", fontSize: "8px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
-                  TOTAL
-                </div>
-              </div>
-
-              {/* Items Rows */}
-              {displayEntries.map((e, i) => (
+                {/* Right: Invoice Reference Details */}
                 <div
-                  key={i}
                   style={{
+                    background: "#FFFFFF",
+                    borderRadius: "16px",
+                    border: "1px solid #E2E8F0",
+                    padding: "16px 20px",
+                  }}
+                >
+                  <div style={{ fontSize: "10px", fontWeight: "800", color: "#94A3B8", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "10px" }}>
+                    INVOICE &amp; PAYMENT DETAILS
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", rowGap: "8px", fontSize: "12px" }}>
+                    <span style={{ color: "#64748B", fontWeight: "600" }}>Invoice No:</span>
+                    <span style={{ color: "#0F172A", fontWeight: "800", fontVariantNumeric: "tabular-nums" }}>INV-{String(orderId).padStart(6, "0")}</span>
+
+                    <span style={{ color: "#64748B", fontWeight: "600" }}>Issue Date:</span>
+                    <span style={{ color: "#0F172A", fontWeight: "700" }}>{dateStr}</span>
+
+                    <span style={{ color: "#64748B", fontWeight: "600" }}>Issue Time:</span>
+                    <span style={{ color: "#0F172A", fontWeight: "700" }}>{timeStr}</span>
+
+                    <span style={{ color: "#64748B", fontWeight: "600" }}>Payment Status:</span>
+                    <span style={{ color: "#16A34A", fontWeight: "800" }}>Settled &amp; Confirmed ✓</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Express Priority Banner if Active */}
+              {ex && (
+                <div
+                  style={{
+                    background: "rgba(245, 158, 11, 0.10)",
+                    borderBottom: "1px solid rgba(245, 158, 11, 0.20)",
+                    padding: "10px 44px",
                     display: "flex",
                     alignItems: "center",
-                    padding: "10px 14px",
-                    background: i % 2 === 0 ? "#FFFFFF" : "#F8FAFC",
-                    borderBottom: "1px solid #F1F5F9",
+                    gap: "8px",
+                    fontSize: "12px",
+                    fontWeight: "800",
+                    color: "#B45309",
                   }}
                 >
-                  <div style={{ width: "24px", fontSize: "10px", fontWeight: "600", color: "#94A3B8" }}>
-                    {i + 1}
+                  <span>⚡</span>
+                  <span>Express Kitchen Queue Priority Service Activated for this Order</span>
+                </div>
+              )}
+
+              {/* ── 3. Full-Width A4 Itemized Dishes Table ────────────────────────── */}
+              <div style={{ padding: "28px 44px 0" }}>
+                {/* Table Header */}
+                <div
+                  style={{
+                    display: "flex",
+                    background: "#0F172A",
+                    borderRadius: "12px",
+                    padding: "14px 20px",
+                    alignItems: "center",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  <div style={{ width: "36px", fontSize: "10px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                    #
                   </div>
-                  <div style={{ flex: 1, paddingRight: "8px" }}>
-                    <div style={{ fontSize: "12px", fontWeight: "700", color: "#0F172A" }}>
-                      {e.item.name}
+                  <div style={{ flex: 1, fontSize: "10px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                    ITEM DESCRIPTION &amp; SPECIFICATIONS
+                  </div>
+                  <div style={{ width: "60px", textAlign: "center", fontSize: "10px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                    QTY
+                  </div>
+                  <div style={{ width: "130px", textAlign: "right", fontSize: "10px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                    UNIT PRICE (LKR)
+                  </div>
+                  <div style={{ width: "140px", textAlign: "right", fontSize: "10px", fontWeight: "800", letterSpacing: "1px", textTransform: "uppercase", color: "#94A3B8" }}>
+                    NET AMOUNT (LKR)
+                  </div>
+                </div>
+
+                {/* Table Rows */}
+                {displayEntries.map((e, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      padding: "14px 20px",
+                      background: i % 2 === 0 ? "#FFFFFF" : "#F8FAFC",
+                      borderBottom: "1px solid #E2E8F0",
+                    }}
+                  >
+                    <div style={{ width: "36px", fontSize: "12px", fontWeight: "700", color: "#94A3B8" }}>
+                      {String(i + 1).padStart(2, "0")}
                     </div>
-                    {!isPersonalBill && e.addedBy && (
-                      <span
-                        style={{
-                          display: "inline-block",
-                          fontSize: "8.5px",
-                          fontWeight: "700",
-                          color: "#64748B",
-                          background: "#E2E8F0",
-                          padding: "1px 6px",
-                          borderRadius: "4px",
-                          marginTop: "2px",
-                        }}
-                      >
-                        Ordered by {e.addedBy}
-                      </span>
+                    <div style={{ flex: 1, paddingRight: "16px" }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#0F172A" }}>
+                        {e.item.name}
+                      </div>
+                      {!isPersonalBill && e.addedBy && (
+                        <span
+                          style={{
+                            display: "inline-block",
+                            fontSize: "9.5px",
+                            fontWeight: "700",
+                            color: "#475569",
+                            background: "#E2E8F0",
+                            padding: "2px 8px",
+                            borderRadius: "5px",
+                            marginTop: "4px",
+                          }}
+                        >
+                          Ordered by: {e.addedBy}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ width: "60px", textAlign: "center", fontSize: "13px", fontWeight: "800", color: "#0F172A" }}>
+                      {e.qty}
+                    </div>
+                    <div style={{ width: "130px", textAlign: "right", fontSize: "13px", fontWeight: "600", color: "#64748B", fontVariantNumeric: "tabular-nums" }}>
+                      {lkr(e.item.price)}
+                    </div>
+                    <div style={{ width: "140px", textAlign: "right", fontSize: "13.5px", fontWeight: "800", color: "#0F172A", fontVariantNumeric: "tabular-nums" }}>
+                      {lkr(e.item.price * e.qty)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* ── 4. Financial Calculations & Grand Total Showcase ──────────────── */}
+              <div
+                style={{
+                  padding: "24px 44px",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 340px",
+                  gap: "36px",
+                  alignItems: "flex-start",
+                }}
+              >
+                {/* Left: Tax & Payment Notes */}
+                <div
+                  style={{
+                    background: "#F8FAFC",
+                    border: "1px solid #E2E8F0",
+                    borderRadius: "16px",
+                    padding: "18px 22px",
+                  }}
+                >
+                  <div style={{ fontSize: "10px", fontWeight: "800", color: "#94A3B8", letterSpacing: "1.2px", textTransform: "uppercase", marginBottom: "8px" }}>
+                    PAYMENT &amp; TAX REGULATION COMPLIANCE
+                  </div>
+                  <p style={{ fontSize: "11px", color: "#64748B", lineHeight: "1.6", margin: "0 0 6px" }}>
+                    • All charges are quoted in Sri Lankan Rupees (LKR) inclusive of applicable government levies.
+                  </p>
+                  <p style={{ fontSize: "11px", color: "#64748B", lineHeight: "1.6", margin: "0 0 6px" }}>
+                    • This computer-generated tax invoice is officially authenticated by DineAI Smart Restaurant OS.
+                  </p>
+                  <div style={{ fontSize: "10.5px", fontWeight: "700", color: theme.primary, marginTop: "8px" }}>
+                    Settled via: {isPersonalBill ? "Personal Mobile App Checkout" : "DineAI Cashless Settlement"}
+                  </div>
+                </div>
+
+                {/* Right: Subtotals & Grand Total */}
+                <div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "14px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", color: "#64748B" }}>
+                      <span>Subtotal (Net Dishes)</span>
+                      <span style={{ fontWeight: "700", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displaySubtotal)}</span>
+                    </div>
+
+                    {settings.serviceCharge > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", color: "#64748B" }}>
+                        <span>Service Charge ({settings.serviceCharge}%)</span>
+                        <span style={{ fontWeight: "700", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displayServiceCharge)}</span>
+                      </div>
+                    )}
+
+                    {settings.taxRate > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", color: "#64748B" }}>
+                        <span>Government Tax / VAT ({settings.taxRate}%)</span>
+                        <span style={{ fontWeight: "700", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displayTax)}</span>
+                      </div>
+                    )}
+
+                    {displayExpressFee > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", color: "#B45309", fontWeight: "800" }}>
+                        <span>⚡ Express Priority Surcharge</span>
+                        <span style={{ fontVariantNumeric: "tabular-nums" }}>+{lkr(displayExpressFee)}</span>
+                      </div>
                     )}
                   </div>
-                  <div style={{ width: "36px", textAlign: "center", fontSize: "11px", fontWeight: "700", color: "#0F172A" }}>
-                    {e.qty}
-                  </div>
-                  <div style={{ width: "85px", textAlign: "right", fontSize: "11px", fontWeight: "600", color: "#64748B", fontVariantNumeric: "tabular-nums" }}>
-                    {lkr(e.item.price)}
-                  </div>
-                  <div style={{ width: "90px", textAlign: "right", fontSize: "12px", fontWeight: "800", color: "#0F172A", fontVariantNumeric: "tabular-nums" }}>
-                    {lkr(e.item.price * e.qty)}
+
+                  {/* Grand Total Highlight Card */}
+                  <div
+                    style={{
+                      background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+                      borderRadius: "18px",
+                      padding: "16px 22px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      color: "#FFFFFF",
+                      boxShadow: `0 10px 30px ${theme.glowColor}`,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: "10px", fontWeight: "800", letterSpacing: "2px", textTransform: "uppercase", color: "rgba(255,255,255,0.85)" }}>
+                        TOTAL AMOUNT PAID
+                      </div>
+                      <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.75)", marginTop: "2px" }}>
+                        Settled &amp; Authenticated
+                      </div>
+                    </div>
+                    <div style={{ fontSize: "24px", fontWeight: "900", color: "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>
+                      {lkr(displayTotal)}
+                    </div>
                   </div>
                 </div>
-              ))}
+              </div>
             </div>
 
-            {/* ── 4. Financial Calculations & Grand Total ───────────────────────── */}
-            <div style={{ padding: "14px 20px 18px", display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-              <div style={{ width: "240px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748B", marginBottom: "4px" }}>
-                  <span>Subtotal</span>
-                  <span style={{ fontWeight: "600", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displaySubtotal)}</span>
-                </div>
-                {settings.serviceCharge > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748B", marginBottom: "4px" }}>
-                    <span>Service Charge ({settings.serviceCharge}%)</span>
-                    <span style={{ fontWeight: "600", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displayServiceCharge)}</span>
-                  </div>
-                )}
-                {settings.taxRate > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748B", marginBottom: "4px" }}>
-                    <span>Tax / VAT ({settings.taxRate}%)</span>
-                    <span style={{ fontWeight: "600", fontVariantNumeric: "tabular-nums", color: "#0F172A" }}>{lkr(displayTax)}</span>
-                  </div>
-                )}
-                {displayExpressFee > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#b45309", fontWeight: "700", marginBottom: "4px" }}>
-                    <span>⚡ Express Priority Surcharge</span>
-                    <span style={{ fontVariantNumeric: "tabular-nums" }}>+{lkr(displayExpressFee)}</span>
-                  </div>
-                )}
+            {/* ── 5. A4 Footer: Perforation, Signoff & Authenticity ────────────── */}
+            <div>
+              {/* Perforation Line */}
+              <div style={{ position: "relative", padding: "0 24px" }}>
+                <div style={{ borderTop: "2px dashed #CBD5E1" }} />
+                <div
+                  style={{
+                    position: "absolute",
+                    left: "-14px",
+                    top: "-12px",
+                    width: "24px",
+                    height: "24px",
+                    borderRadius: "50%",
+                    background: "#0F172A",
+                  }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    right: "-14px",
+                    top: "-12px",
+                    width: "24px",
+                    height: "24px",
+                    borderRadius: "50%",
+                    background: "#0F172A",
+                  }}
+                />
               </div>
 
-              {/* Grand Total Showcase Box */}
               <div
                 style={{
-                  width: "100%",
-                  marginTop: "10px",
-                  background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
-                  borderRadius: "16px",
-                  padding: "12px 18px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  color: "#FFFFFF",
-                  boxShadow: `0 8px 24px ${theme.glowColor}`,
+                  background: "#F8FAFC",
+                  padding: "24px 44px 28px",
+                  textAlign: "center",
+                  position: "relative",
                 }}
               >
-                <div>
-                  <div style={{ fontSize: "9px", fontWeight: "800", letterSpacing: "1.5px", textTransform: "uppercase", color: "rgba(255,255,255,0.80)" }}>
-                    TOTAL AMOUNT PAID
-                  </div>
-                  <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.70)", marginTop: "2px" }}>
-                    Settled · Receipt Authenticated
-                  </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "8px" }}>
+                  <CheckCircle className="w-5 h-5 text-emerald-600" strokeWidth={2.5} />
+                  <span style={{ fontSize: "14px", fontWeight: "800", color: "#0F172A", letterSpacing: "0.5px" }}>
+                    Thank you for dining with us at Aura!
+                  </span>
                 </div>
-                <div style={{ fontSize: "20px", fontWeight: "900", color: "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>
-                  {lkr(displayTotal)}
+                <p style={{ fontSize: "11.5px", color: "#64748B", margin: "0 auto 12px", maxWidth: "480px", lineHeight: "1.5" }}>
+                  We look forward to welcoming you back for another unforgettable culinary experience.
+                </p>
+
+                <div
+                  style={{
+                    display: "inline-block",
+                    padding: "6px 14px",
+                    background: "#FFFFFF",
+                    border: "1px solid #E2E8F0",
+                    borderRadius: "8px",
+                    fontSize: "10px",
+                    fontWeight: "800",
+                    color: "#64748B",
+                    letterSpacing: "1.5px",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  DIGITAL VERIFICATION HASH: {receiptHash}
                 </div>
+
+                <div style={{ fontSize: "10px", color: "#94A3B8", marginTop: "12px", letterSpacing: "0.5px" }}>
+                  Official Digital Invoice · Powered by DineAI Intelligent Restaurant OS · <span style={{ color: theme.primary, fontWeight: "700" }}>https://dineai.lk</span>
+                </div>
+
+                {/* Bottom Shimmer Line */}
+                <div
+                  style={{
+                    position: "absolute",
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: "4px",
+                    background: `linear-gradient(90deg, transparent 0%, ${theme.primary}60 20%, ${theme.accent} 50%, ${theme.primary}60 80%, transparent 100%)`,
+                  }}
+                />
               </div>
-            </div>
-
-            {/* ── 5. Perforation Tear Line ─────────────────────────────────────── */}
-            <div style={{ position: "relative", padding: "0 10px" }}>
-              <div style={{ borderTop: "2px dashed #CBD5E1" }} />
-              {/* Left Cutout Circle */}
-              <div
-                style={{
-                  position: "absolute",
-                  left: "-12px",
-                  top: "-10px",
-                  width: "20px",
-                  height: "20px",
-                  borderRadius: "50%",
-                  background: "#1E293B",
-                }}
-              />
-              {/* Right Cutout Circle */}
-              <div
-                style={{
-                  position: "absolute",
-                  right: "-12px",
-                  top: "-10px",
-                  width: "20px",
-                  height: "20px",
-                  borderRadius: "50%",
-                  background: "#1E293B",
-                }}
-              />
-            </div>
-
-            {/* ── 6. Footer Authenticity & Appreciation ────────────────────────── */}
-            <div
-              style={{
-                background: "#F8FAFC",
-                padding: "18px 24px 20px",
-                textAlign: "center",
-                position: "relative",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", marginBottom: "6px" }}>
-                <CheckCircle className="w-4 h-4 text-emerald-600" strokeWidth={2.5} />
-                <span style={{ fontSize: "11px", fontWeight: "800", color: "#0F172A", letterSpacing: "0.5px" }}>
-                  Thank you for dining at Aura!
-                </span>
-              </div>
-              <p style={{ fontSize: "10px", color: "#64748B", margin: "0 0 8px" }}>
-                We hope you enjoyed your culinary experience. We look forward to seeing you again soon.
-              </p>
-
-              <div
-                style={{
-                  display: "inline-block",
-                  padding: "4px 10px",
-                  background: "#FFFFFF",
-                  border: "1px solid #E2E8F0",
-                  borderRadius: "6px",
-                  fontSize: "8.5px",
-                  fontWeight: "700",
-                  color: "#94A3B8",
-                  letterSpacing: "1px",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {receiptHash}
-              </div>
-
-              <div style={{ fontSize: "8.5px", color: "#94A3B8", marginTop: "8px", letterSpacing: "0.5px" }}>
-                Powered by DineAI Restaurant OS · <span style={{ color: theme.primary, fontWeight: "600" }}>dineai.lk</span>
-              </div>
-
-              {/* Bottom shimmer rule */}
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: "3px",
-                  background: `linear-gradient(90deg, transparent 0%, ${theme.primary}50 20%, ${theme.accent} 50%, ${theme.primary}50 80%, transparent 100%)`,
-                }}
-              />
             </div>
           </div>
         );
