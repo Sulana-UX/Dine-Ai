@@ -1,12 +1,18 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Patch,
+  Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { Request } from 'express';
 import { JwtGuard, JwtPayload } from '../auth/guards/jwt.guard';
 import { ProfileService } from './profile.service';
@@ -60,6 +66,31 @@ export class ProfileController {
     return this.profileService.updateProfilePicture(
       (req as AuthRequest).user.sub,
       dto.url,
+    );
+  }
+
+  @Post('picture/upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+      fileFilter: (_, file, cb) => {
+        if (file.mimetype.startsWith('image/')) {
+          cb(null, true);
+        } else {
+          cb(new BadRequestException('Only image files are accepted.'), false);
+        }
+      },
+    }),
+  )
+  uploadProfilePicture(
+    @Req() req: Request,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file provided.');
+    return this.profileService.uploadProfilePicture(
+      (req as AuthRequest).user.sub,
+      file,
     );
   }
 }

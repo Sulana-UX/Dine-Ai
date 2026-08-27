@@ -59,6 +59,23 @@ export const profileService = {
   updateProfilePicture: (url: string) =>
     apiFetch<UserProfile>('/profile/picture', { method: 'PATCH', body: JSON.stringify({ url }) }),
 
+  uploadProfilePictureFile: async (file: File): Promise<UserProfile> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${BASE}/profile/picture/upload`, {
+      method: 'POST',
+      headers: { ...getAuthHeader() },
+      body: fd,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const raw = body?.message;
+      const msg = Array.isArray(raw) ? raw[0] : (raw ?? `Upload failed (${res.status})`);
+      throw new Error(msg);
+    }
+    return res.json() as Promise<UserProfile>;
+  },
+
   changePassword: (payload: ChangePasswordPayload) =>
     apiFetch<{ success: boolean }>('/profile/password', { method: 'PATCH', body: JSON.stringify(payload) }),
 
@@ -66,33 +83,52 @@ export const profileService = {
     apiFetch<ActivityLog[]>(`/profile/activity?limit=${limit}`),
 };
 
-// ── Cloudinary direct upload ────────────────────────────────────────────────
+// ── Cloudinary upload (backend-assisted with direct fallback) ───────────────
 
 export async function uploadToCloudinary(file: File): Promise<string> {
+  const fd = new FormData();
+  fd.append('file', file);
+
+  // Preferred & reliable: Upload via backend NestJS Cloudinary integration
+  try {
+    const res = await fetch(`${BASE}/profile/picture/upload`, {
+      method: 'POST',
+      headers: { ...getAuthHeader() },
+      body: fd,
+    });
+    if (res.ok) {
+      const updated = await res.json() as UserProfile;
+      if (updated.profilePic) return updated.profilePic;
+    } else {
+      const body = await res.json().catch(() => ({}));
+      const msg = body?.message;
+      if (msg) throw new Error(Array.isArray(msg) ? msg[0] : msg);
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message !== 'Failed to fetch') {
+      throw err;
+    }
+  }
+
+  // Fallback to direct client-side upload if keys are provided
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const preset   = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
-  if (!cloudName || !preset) {
-    throw new Error('Image upload is not configured. Ask your admin to set NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET.');
+  if (cloudName && preset) {
+    const directFd = new FormData();
+    directFd.append('file', file);
+    directFd.append('upload_preset', preset);
+    directFd.append('folder', 'dineai/profiles');
+
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+      { method: 'POST', body: directFd },
+    );
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.secure_url) {
+      return data.secure_url as string;
+    }
   }
 
-  const fd = new FormData();
-  fd.append('file', file);
-  fd.append('upload_preset', preset);
-  fd.append('folder', 'dineai/profiles');
-
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    { method: 'POST', body: fd },
-  );
-
-  // Parse first: Cloudinary can return HTTP 200 with { error: { message } }
-  // for invalid presets or resource limit violations.
-  const data = await res.json().catch(() => ({}));
-
-  if (!res.ok || data.error) {
-    throw new Error(data.error?.message ?? 'Image upload failed. Please try again.');
-  }
-
-  return data.secure_url as string;
+  throw new Error('Image upload failed. Please try again.');
 }

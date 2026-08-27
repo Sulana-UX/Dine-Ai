@@ -77,9 +77,11 @@ function getToken(): string | null {
 function SidebarContent({
   pathname,
   onClose,
+  userProfile,
 }: {
   pathname: string;
   onClose?: () => void;
+  userProfile?: { name: string; profilePic: string | null; role: string } | null;
 }) {
   const router = useRouter();
 
@@ -118,6 +120,13 @@ function SidebarContent({
     document.cookie = "dineai_role=; path=/; max-age=0";
     router.push("/login");
   }
+
+  const initials = (userProfile?.name ?? "Manager")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "M";
 
   return (
     <div className="flex flex-col h-full select-none font-poppins">
@@ -183,12 +192,24 @@ function SidebarContent({
       {/* User footer */}
       <div className="px-3 pb-4 flex-shrink-0 border-t border-slate-100 dark:border-slate-700/80 pt-3">
         <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-100 dark:border-slate-700/50 mb-2">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center flex-shrink-0 shadow-md shadow-amber-500/20">
-            <span className="text-white text-[12px] font-bold">M</span>
-          </div>
+          {userProfile?.profilePic ? (
+            <img
+              src={userProfile.profilePic}
+              alt={userProfile.name}
+              className="w-8 h-8 rounded-full object-cover shadow-md shadow-amber-500/20 ring-1 ring-amber-500/30 flex-shrink-0"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center flex-shrink-0 shadow-md shadow-amber-500/20">
+              <span className="text-white text-[12px] font-bold">{initials}</span>
+            </div>
+          )}
           <div className="flex-1 min-w-0">
-            <p className="text-[12.5px] font-bold text-slate-800 dark:text-slate-100 truncate leading-tight">Manager</p>
-            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight mt-0.5">Aura Staff Portal</p>
+            <p className="text-[12.5px] font-bold text-slate-800 dark:text-slate-100 truncate leading-tight">
+              {userProfile?.name || "Manager"}
+            </p>
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight mt-0.5">
+              Aura {userProfile?.role === "CHEF" ? "Chef" : userProfile?.role === "WAITER" ? "Staff" : "Staff Portal"}
+            </p>
           </div>
         </div>
         <button
@@ -210,11 +231,50 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen,   setNotifOpen]   = useState(false);
   const [notifs,      setNotifs]      = useState<AdminNotif[]>([]);
+  const [userProfile, setUserProfile] = useState<{ name: string; profilePic: string | null; role: string } | null>(null);
   const notifRef                      = useRef<HTMLDivElement>(null);
   const notifIdRef                    = useRef(0);
 
   const noop = useCallback(() => {}, []);
   useSocket(noop);
+
+  const fetchUserProfile = useCallback(async () => {
+    try {
+      const token = getToken();
+      if (!token) return;
+      const res = await fetch("/api/v1/profile", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json() as { name?: string; profilePic?: string; role?: string };
+        setUserProfile({
+          name: data.name || "Manager",
+          profilePic: data.profilePic || null,
+          role: data.role || "MANAGER",
+        });
+      }
+    } catch {
+      // Keep default
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchUserProfile();
+    function onProfileUpdate(e: Event) {
+      const customEvent = e as CustomEvent<{ name?: string; profilePic?: string; role?: string }>;
+      if (customEvent.detail) {
+        setUserProfile({
+          name: customEvent.detail.name || "Manager",
+          profilePic: customEvent.detail.profilePic || null,
+          role: customEvent.detail.role || "MANAGER",
+        });
+      } else {
+        void fetchUserProfile();
+      }
+    }
+    window.addEventListener("profile-updated", onProfileUpdate);
+    return () => window.removeEventListener("profile-updated", onProfileUpdate);
+  }, [fetchUserProfile]);
 
   // Listen for manager alerts on the /staff socket
   useEffect(() => {
@@ -265,7 +325,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
       {/* ── Desktop sidebar ───────────────────────────────────────────── */}
       <aside className="hidden lg:flex lg:flex-col w-56 flex-shrink-0 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700">
-        <SidebarContent pathname={pathname} />
+        <SidebarContent pathname={pathname} userProfile={userProfile} />
       </aside>
 
       {/* ── Mobile backdrop ───────────────────────────────────────────── */}
@@ -277,14 +337,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         />
       )}
 
-      {/* ── Mobile drawer ─────────────────────────────────────────────── */}
+      {/* ── Mobile drawer ─────────────────────────────────────── */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-slate-800 border-r border-slate-100 dark:border-slate-700 shadow-2xl dark:shadow-slate-950 flex flex-col transition-transform duration-300 ease-in-out lg:hidden ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         aria-label="Sidebar"
       >
-        <SidebarContent pathname={pathname} onClose={() => setSidebarOpen(false)} />
+        <SidebarContent pathname={pathname} onClose={() => setSidebarOpen(false)} userProfile={userProfile} />
       </aside>
 
       {/* ── Right panel ───────────────────────────────────────────────── */}
@@ -426,12 +486,26 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
             {/* User avatar */}
             <div className="flex items-center gap-2.5 pl-2 sm:pl-3 sm:border-l sm:border-slate-100 dark:sm:border-slate-700 ml-1 font-poppins">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-md shadow-amber-500/25 flex-shrink-0">
-                <span className="text-white text-[12px] font-bold">M</span>
-              </div>
+              {userProfile?.profilePic ? (
+                <img
+                  src={userProfile.profilePic}
+                  alt={userProfile.name}
+                  className="w-8 h-8 rounded-full object-cover shadow-md shadow-amber-500/25 ring-1 ring-amber-500/30 flex-shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-md shadow-amber-500/25 flex-shrink-0">
+                  <span className="text-white text-[12px] font-bold">
+                    {userProfile?.name ? userProfile.name.charAt(0).toUpperCase() : "M"}
+                  </span>
+                </div>
+              )}
               <div className="hidden sm:block leading-tight">
-                <p className="text-[12px] font-bold text-slate-800 dark:text-slate-100">Manager</p>
-                <p className="text-[10px] font-semibold text-amber-500">Aura Admin</p>
+                <p className="text-[12px] font-bold text-slate-800 dark:text-slate-100">
+                  {userProfile?.name || "Manager"}
+                </p>
+                <p className="text-[10px] font-semibold text-amber-500">
+                  Aura {userProfile?.role === "CHEF" ? "Chef" : userProfile?.role === "WAITER" ? "Staff" : "Admin"}
+                </p>
               </div>
             </div>
           </div>

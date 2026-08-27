@@ -45,9 +45,13 @@ export default function AccountTab({ profile, role, onUpdated, onToast }: Props)
     setUploading(true);
 
     try {
-      const cloudUrl = await uploadToCloudinary(file);
-      setForm((prev) => ({ ...prev, profilePic: cloudUrl }));
-      onToast("Profile picture updated.", "success");
+      const updated = await profileService.uploadProfilePictureFile(file);
+      onUpdated(updated);
+      setForm((prev) => ({ ...prev, profilePic: updated.profilePic ?? "" }));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("profile-updated", { detail: updated }));
+      }
+      onToast("Profile picture updated successfully.", "success");
     } catch (err) {
       onToast(err instanceof Error ? err.message : "Upload failed.", "error");
     } finally {

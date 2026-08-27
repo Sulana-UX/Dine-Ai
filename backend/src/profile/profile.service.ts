@@ -1,9 +1,12 @@
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { v2 as cloudinary } from 'cloudinary';
 import * as bcrypt from 'bcrypt';
 import { ProfileRepository } from './profile.repository';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -15,7 +18,14 @@ export class ProfileService {
   constructor(
     private readonly profileRepo: ProfileRepository,
     private readonly audit: AuditLogService,
-  ) {}
+    private readonly config: ConfigService,
+  ) {
+    cloudinary.config({
+      cloud_name: this.config.get<string>('CLOUDINARY_CLOUD_NAME'),
+      api_key: this.config.get<string>('CLOUDINARY_API_KEY'),
+      api_secret: this.config.get<string>('CLOUDINARY_API_SECRET'),
+    });
+  }
 
   async getProfile(userId: number) {
     const user = await this.profileRepo.findProfile(userId);
@@ -85,6 +95,35 @@ export class ProfileService {
       `User #${userId} updated their profile picture`,
     );
     return updated;
+  }
+
+  async uploadProfilePicture(userId: number, file: Express.Multer.File) {
+    try {
+      const dataUri = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+
+      const result = await cloudinary.uploader.upload(dataUri, {
+        folder: 'dineai/profiles',
+        resource_type: 'image',
+        transformation: [
+          { width: 400, height: 400, crop: 'fill', gravity: 'face', quality: 'auto:good' },
+        ],
+      });
+
+      const updated = await this.profileRepo.updateProfile(userId, {
+        profilePic: result.secure_url,
+      });
+
+      await this.audit.log(
+        userId,
+        'PROFILE_PICTURE_UPDATED',
+        `User #${userId} updated their profile picture`,
+      );
+
+      return updated;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new InternalServerErrorException(`Profile picture upload failed: ${message}`);
+    }
   }
 
   async getActivityLogs(userId: number, limit = 20) {

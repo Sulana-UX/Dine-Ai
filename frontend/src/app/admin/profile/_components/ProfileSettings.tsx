@@ -259,17 +259,15 @@ export default function ProfileSettings({ role }: { role: Role }) {
     setUploading(true);
 
     try {
-      // Step 1: Upload binary to Cloudinary via unsigned preset.
-      // SECURITY: Only NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME + UPLOAD_PRESET are
-      // used here. The API secret never leaves the backend.
-      const cloudUrl = await uploadToCloudinary(file);
-
-      // Step 2: Persist the URL to DB immediately — don't wait for "Save Changes".
-      const updated = await profileService.updateProfilePicture(cloudUrl);
+      // Direct and secure upload to Cloudinary via backend server endpoint
+      const updated = await profileService.uploadProfilePictureFile(file);
       setProfile(updated);
-      setProfilePic(updated.profilePic ?? cloudUrl);
+      setProfilePic(updated.profilePic ?? "");
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("profile-updated", { detail: updated }));
+      }
 
-      pushToast("Profile picture updated.", "success");
+      pushToast("Profile picture updated successfully.", "success");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Upload failed.", "error");
     } finally {
@@ -294,6 +292,9 @@ export default function ProfileSettings({ role }: { role: Role }) {
         profilePic: profilePic || undefined,
       });
       setProfile(updated);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("profile-updated", { detail: updated }));
+      }
       pushToast("Profile saved successfully.", "success");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to save.", "error");
