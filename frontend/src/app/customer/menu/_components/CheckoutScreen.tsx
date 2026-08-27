@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, CreditCard, Smartphone, UtensilsCrossed, Zap,
@@ -14,9 +14,16 @@ import type { StoreSettings } from "@/hooks/useStoreSettings";
 type PaymentMethod = "COUNTER" | "CARD" | "WALLET";
 export type SplitType = "FULL" | "ITEMIZED" | "PROPORTIONAL";
 
+export interface ItemRating {
+  menuItemId: number;
+  name: string;
+  rating: number;
+}
+
 export interface FeedbackData {
-  rating:  number;
-  comment: string;
+  rating?:      number;
+  comment?:     string;
+  itemRatings?: ItemRating[];
 }
 
 export interface GuestBill {
@@ -694,8 +701,20 @@ export function PaidScreen({
   onAutoDownloadHandled?: () => void;
 }) {
   const [feedbackRating,  setFeedbackRating]  = useState(0);
+  const [dishRatings,     setDishRatings]     = useState<Record<number, number>>({});
   const [feedbackComment, setFeedbackComment] = useState("");
   const [downloading,     setDownloading]     = useState(false);
+
+  // Extract unique dishes ordered by this table/guest
+  const uniqueOrderedItems = useMemo(() => {
+    const map = new Map<number, (typeof confirmedEntries)[0]["item"]>();
+    for (const entry of confirmedEntries) {
+      if (entry.item && !map.has(entry.item.id)) {
+        map.set(entry.item.id, entry.item);
+      }
+    }
+    return Array.from(map.values());
+  }, [confirmedEntries]);
 
   async function downloadBill() {
     const el = document.getElementById("dineai-print-bill");
@@ -1001,61 +1020,147 @@ export function PaidScreen({
 
           {/* ── Feedback ──────────────────────────────────────────────────── */}
           <div
-            className="w-full rounded-2xl p-4 space-y-3"
-            style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}
+            className="w-full rounded-2xl p-4 space-y-4 font-poppins"
+            style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}
           >
-            <p className="text-center text-[11px] font-semibold" style={{ color: "rgba(255,255,255,0.38)" }}>
-              How was your experience?
-            </p>
-            <div className="flex justify-center gap-2.5">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  onClick={() => setFeedbackRating((r) => (r === star ? 0 : star))}
-                  className="active:scale-90 transition-transform"
-                  aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
-                >
-                  <Star
-                    className="w-8 h-8 transition-colors"
-                    strokeWidth={1.5}
-                    style={{
-                      color: star <= feedbackRating ? "#fbbf24" : "rgba(255,255,255,0.18)",
-                      fill:  star <= feedbackRating ? "#fbbf24" : "transparent",
-                    }}
-                  />
-                </button>
-              ))}
+            {/* 1. Overall Dining Experience */}
+            <div className="text-center space-y-1.5">
+              <p className="text-[12px] font-bold tracking-wide text-white/95">
+                🌟 Overall Dining Experience
+              </p>
+              <p className="text-[10px] text-white/45">
+                Rate our service, speed & ambiance
+              </p>
+              <div className="flex justify-center gap-2 pt-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    onClick={() => setFeedbackRating((r) => (r === star ? 0 : star))}
+                    className="p-1 active:scale-90 transition-transform"
+                    aria-label={`Rate ${star} star${star > 1 ? "s" : ""}`}
+                  >
+                    <Star
+                      className="w-7 h-7 transition-colors"
+                      strokeWidth={1.5}
+                      style={{
+                        color: star <= feedbackRating ? "#fbbf24" : "rgba(255,255,255,0.18)",
+                        fill:  star <= feedbackRating ? "#fbbf24" : "transparent",
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
             </div>
-            <AnimatePresence>
-              {feedbackRating > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.18 }}
-                  className="overflow-hidden"
-                >
-                  <textarea
-                    value={feedbackComment}
-                    onChange={(e) => setFeedbackComment(e.target.value)}
-                    placeholder="Leave a comment (optional)…"
-                    maxLength={300}
-                    rows={2}
-                    className="w-full px-4 py-3 rounded-2xl text-[12px] outline-none resize-none"
-                    style={{
-                      background: "rgba(255,255,255,0.05)",
-                      border:     "1px solid rgba(255,255,255,0.10)",
-                      color:      "rgba(255,255,255,0.80)",
-                    }}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
+
+            {/* 2. Dish-by-Dish Ratings (if items were ordered) */}
+            {uniqueOrderedItems.length > 0 && (
+              <div className="pt-3 border-t border-white/[0.07] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold text-amber-300/90 uppercase tracking-wider">
+                    🍽️ Rate Your Dishes
+                  </p>
+                  <span className="text-[9.5px] text-white/40">Tap stars per item</span>
+                </div>
+
+                <div className="space-y-2 max-h-52 overflow-y-auto pr-1" style={{ scrollbarWidth: "none" }}>
+                  {uniqueOrderedItems.map((dish) => {
+                    const currentRating = dishRatings[dish.id] || 0;
+                    return (
+                      <div
+                        key={dish.id}
+                        className="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-white/[0.03] border border-white/[0.05]"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {dish.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={dish.imageUrl}
+                              alt={dish.name}
+                              className="w-8 h-8 rounded-lg object-cover flex-shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0">
+                              <UtensilsCrossed className="w-3.5 h-3.5 text-amber-400/40" />
+                            </div>
+                          )}
+                          <p className="text-[11px] font-semibold text-white/90 truncate">
+                            {dish.name}
+                          </p>
+                        </div>
+
+                        {/* 5 mini stars for this dish */}
+                        <div className="flex items-center gap-0.5 flex-shrink-0">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <button
+                              key={s}
+                              onClick={() =>
+                                setDishRatings((prev) => ({
+                                  ...prev,
+                                  [dish.id]: prev[dish.id] === s ? 0 : s,
+                                }))
+                              }
+                              className="p-1 active:scale-75 transition-transform"
+                              aria-label={`Rate ${dish.name} ${s} stars`}
+                            >
+                              <Star
+                                className="w-4 h-4 transition-colors"
+                                strokeWidth={1.5}
+                                style={{
+                                  color: s <= currentRating ? "#fbbf24" : "rgba(255,255,255,0.20)",
+                                  fill:  s <= currentRating ? "#fbbf24" : "transparent",
+                                }}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 3. Optional Comment Box */}
+            <div className="pt-1">
+              <textarea
+                value={feedbackComment}
+                onChange={(e) => setFeedbackComment(e.target.value)}
+                placeholder="Leave a compliment for the chef or note for the team (optional)…"
+                maxLength={300}
+                rows={2}
+                className="w-full px-3.5 py-2.5 rounded-xl text-[12px] font-poppins outline-none resize-none placeholder:text-white/30"
+                style={{
+                  background: "rgba(255,255,255,0.05)",
+                  border:     "1px solid rgba(255,255,255,0.09)",
+                  color:      "rgba(255,255,255,0.85)",
+                }}
+              />
+            </div>
           </div>
 
           <button
-            onClick={() => onDone(feedbackRating > 0 ? { rating: feedbackRating, comment: feedbackComment } : null)}
-            className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all"
+            onClick={() => {
+              const itemRatings = Object.entries(dishRatings)
+                .filter(([, r]) => r > 0)
+                .map(([idStr, r]) => ({
+                  menuItemId: Number(idStr),
+                  name: uniqueOrderedItems.find((i) => i.id === Number(idStr))?.name || "",
+                  rating: r,
+                }));
+
+              const hasFeedback = feedbackRating > 0 || itemRatings.length > 0 || feedbackComment.trim().length > 0;
+
+              onDone(
+                hasFeedback
+                  ? {
+                      rating: feedbackRating || (itemRatings.length > 0 ? Math.round(itemRatings.reduce((a, b) => a + b.rating, 0) / itemRatings.length) : 5),
+                      comment: feedbackComment,
+                      itemRatings,
+                    }
+                  : null,
+              );
+            }}
+            className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all font-poppins"
             style={{
               background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
               boxShadow:  "0 6px 28px rgba(180,83,9,0.40)",

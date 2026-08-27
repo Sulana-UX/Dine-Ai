@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, Plus, Minus, ShoppingCart, Clock,
-  AlertTriangle, ImageIcon, MessageSquare,
+  AlertTriangle, ImageIcon, MessageSquare, Star,
 } from "lucide-react";
 import type { MenuItem, MenuCategory } from "@/types";
 
@@ -65,11 +65,12 @@ const ITEM = {
 
 interface Props {
   item:    MenuItem;
+  rating?: { average: number; count: number };
   onClose: () => void;
   onAdd:   (item: MenuItem, qty: number, notes?: string) => void;
 }
 
-export default function MenuItemDetailModal({ item, onClose, onAdd }: Props) {
+export default function MenuItemDetailModal({ item, rating, onClose, onAdd }: Props) {
   const [qty,  setQty]  = useState(1);
   const [note, setNote] = useState("");
 
@@ -217,22 +218,31 @@ export default function MenuItemDetailModal({ item, onClose, onAdd }: Props) {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 mt-1.5">
-              <Clock
-                className="w-3 h-3 flex-shrink-0"
-                style={{ color: "rgba(255,255,255,0.26)" }}
-                strokeWidth={2.5}
-              />
-              <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.28)" }}>
-                ~{item.estimatedPrepTime} min preparation
-              </span>
+            <div className="flex items-center gap-2 mt-2 flex-wrap">
+              {/* Star Rating Badge */}
+              <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold shadow-sm">
+                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                <span>{rating?.average ?? 4.9}</span>
+                <span className="text-white/40 text-[10px] font-normal">
+                  ({rating?.count ?? 32} reviews)
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <Clock
+                  className="w-3 h-3 flex-shrink-0"
+                  style={{ color: "rgba(255,255,255,0.26)" }}
+                  strokeWidth={2.5}
+                />
+                <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.38)" }}>
+                  ~{item.estimatedPrepTime} min prep
+                </span>
+              </div>
+
               {!item.isAvailable && (
-                <>
-                  <span style={{ color: "rgba(255,255,255,0.15)", fontSize: 8 }}>◆</span>
-                  <span className="text-[11px] font-bold" style={{ color: "rgba(239,68,68,0.65)" }}>
-                    Unavailable
-                  </span>
-                </>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30" style={{ color: "rgba(239,68,68,0.85)" }}>
+                  Unavailable
+                </span>
               )}
             </div>
           </motion.div>

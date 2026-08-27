@@ -95,6 +95,23 @@ function FeedbackCard({ entry }: { entry: FeedbackEntry }) {
         <p className="text-[12px] text-slate-400 dark:text-slate-500 italic">No comment left.</p>
       )}
 
+      {/* Dish ratings chips if present */}
+      {entry.itemRatings && entry.itemRatings.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {entry.itemRatings.map((item, idx) => (
+            <span
+              key={idx}
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-700/40 shadow-xs"
+            >
+              <span className="font-semibold">{item.name || `Item #${item.menuItemId}`}</span>
+              <span className="flex items-center text-amber-600 dark:text-amber-400 font-bold">
+                ★ {item.rating}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Attribution chips */}
       <div className="flex flex-wrap items-center gap-1.5 mt-auto border-t border-slate-50 dark:border-slate-700/60 pt-3">
         <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300">

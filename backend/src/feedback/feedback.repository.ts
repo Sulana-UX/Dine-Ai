@@ -1,12 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-interface FeedbackData {
+export interface ItemRating {
+  menuItemId: number;
+  name?: string;
   rating: number;
+}
+
+export interface FeedbackData {
+  rating?: number;
   comment?: string;
   orderId?: number;
   tableNumber?: string;
   nickname?: string;
+  itemRatings?: ItemRating[];
 }
 
 @Injectable()
@@ -19,11 +26,12 @@ export class FeedbackRepository {
         userId: null,
         action: 'CUSTOMER_FEEDBACK',
         details: JSON.stringify({
-          rating: data.rating,
+          rating: data.rating ?? 0,
           comment: data.comment ?? '',
           orderId: data.orderId,
           tableNumber: data.tableNumber,
           nickname: data.nickname,
+          itemRatings: data.itemRatings ?? [],
         }),
       },
     });

@@ -1,5 +1,11 @@
 import { apiFetch } from "@/lib/api-client";
 
+export interface ItemRating {
+  menuItemId: number;
+  name?:      string;
+  rating:     number;
+}
+
 export interface FeedbackEntry {
   id:           number;
   rating:       number;
@@ -8,6 +14,7 @@ export interface FeedbackEntry {
   tableNumber:  string | null;
   customerName: string;
   chefNames:    string[];
+  itemRatings?: ItemRating[];
   createdAt:    string;
 }
 

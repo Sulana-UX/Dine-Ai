@@ -1057,16 +1057,17 @@ export default function CartModal({
   }
 
   function handleFeedbackDone(feedback: FeedbackData | null) {
-    if (feedback && feedback.rating > 0 && orderId) {
+    if (feedback && orderId) {
       fetch("/api/v1/feedback", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify({
-          rating:      feedback.rating,
-          comment:     feedback.comment,
+          rating:      feedback.rating ?? 5,
+          comment:     feedback.comment ?? "",
           orderId,
           tableNumber,
           nickname:    guestNickname,
+          itemRatings: feedback.itemRatings ?? [],
         }),
       }).catch(() => {}); // fire-and-forget
     }

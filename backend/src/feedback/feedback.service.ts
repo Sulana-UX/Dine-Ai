@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { FeedbackRepository } from './feedback.repository';
+import { FeedbackRepository, type ItemRating } from './feedback.repository';
 
-interface SubmitFeedbackDto {
-  rating: number;
+export interface SubmitFeedbackDto {
+  rating?: number;
   comment?: string;
   orderId?: number;
   tableNumber?: string;
   nickname?: string;
+  itemRatings?: ItemRating[];
 }
 
 interface ParsedFeedbackDetails {
@@ -15,6 +16,7 @@ interface ParsedFeedbackDetails {
   orderId?: number;
   tableNumber?: string;
   nickname?: string;
+  itemRatings?: ItemRating[];
 }
 
 export interface FeedbackEntry {
@@ -25,7 +27,15 @@ export interface FeedbackEntry {
   tableNumber: string | null;
   customerName: string;
   chefNames: string[];
+  itemRatings: ItemRating[];
   createdAt: Date;
+}
+
+export interface DishRatingSummary {
+  [menuItemId: number]: {
+    average: number;
+    count: number;
+  };
 }
 
 @Injectable()
@@ -37,6 +47,38 @@ export class FeedbackService {
     return { ok: true };
   }
 
+  async getItemRatingsSummary(): Promise<DishRatingSummary> {
+    const logs = await this.feedbackRepo.findAllFeedback();
+    const stats: Record<number, { total: number; count: number }> = {};
+
+    for (const log of logs) {
+      try {
+        const details = JSON.parse(log.details ?? '{}') as ParsedFeedbackDetails;
+        if (Array.isArray(details.itemRatings)) {
+          for (const item of details.itemRatings) {
+            if (item.menuItemId && item.rating > 0) {
+              if (!stats[item.menuItemId]) {
+                stats[item.menuItemId] = { total: 0, count: 0 };
+              }
+              stats[item.menuItemId].total += item.rating;
+              stats[item.menuItemId].count += 1;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    const summary: DishRatingSummary = {};
+    for (const [idStr, data] of Object.entries(stats)) {
+      const id = Number(idStr);
+      summary[id] = {
+        average: Number((data.total / data.count).toFixed(1)),
+        count: data.count,
+      };
+    }
+    return summary;
+  }
+
   async findAll(): Promise<FeedbackEntry[]> {
     const logs = await this.feedbackRepo.findAllFeedback();
 
@@ -45,7 +87,7 @@ export class FeedbackService {
       try {
         details = JSON.parse(log.details ?? '{}') as ParsedFeedbackDetails;
       } catch {
-        // malformed/legacy log entry — fall back to an empty payload rather than dropping the row
+        // malformed/legacy log entry
       }
       return { id: log.id, createdAt: log.createdAt, ...details };
     });
@@ -76,6 +118,7 @@ export class FeedbackService {
       customerName: p.nickname ?? 'Guest',
       chefNames:
         p.orderId != null ? Array.from(chefsByOrder.get(p.orderId) ?? []) : [],
+      itemRatings: p.itemRatings ?? [],
       createdAt: p.createdAt,
     }));
   }
