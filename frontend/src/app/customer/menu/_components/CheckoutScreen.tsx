@@ -728,6 +728,7 @@ export function PaidScreen({
   const [dishRatings,     setDishRatings]     = useState<Record<number, number>>({});
   const [feedbackComment, setFeedbackComment] = useState("");
   const [downloading,     setDownloading]     = useState(false);
+  const [downloaded,      setDownloaded]      = useState(false);
 
   // Extract unique dishes ordered by this table/guest
   const uniqueOrderedItems = useMemo(() => {
@@ -770,6 +771,7 @@ export function PaidScreen({
         canvas.toBlob((blob) => {
           if (!blob) {
             triggerDataUrlDownload(canvas, fileName);
+            setDownloaded(true);
             return;
           }
           const url = URL.createObjectURL(blob);
@@ -779,6 +781,7 @@ export function PaidScreen({
           link.download = fileName;
           document.body.appendChild(link);
           link.click();
+          setDownloaded(true);
           setTimeout(() => {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
@@ -786,6 +789,7 @@ export function PaidScreen({
         }, "image/png");
       } else {
         triggerDataUrlDownload(canvas, fileName);
+        setDownloaded(true);
       }
     } catch (err) {
       console.error("Receipt canvas download failed, printing instead:", err);
@@ -815,11 +819,12 @@ export function PaidScreen({
   }
 
   useEffect(() => {
-    if (autoDownload) {
+    // Automatically download receipt on mount with a smooth 700ms delay so screen transition finishes
+    const timer = setTimeout(() => {
       void downloadBill().finally(() => onAutoDownloadHandled?.());
-    }
-    // Run once on mount only — autoDownload reflects a one-time user choice made
-    // right before this screen was opened, not a value to react to on every change.
+    }, 700);
+
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
@@ -1309,16 +1314,31 @@ export function PaidScreen({
             disabled={downloading}
             className="w-full py-3.5 rounded-2xl text-[14px] font-black active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
             style={{
-              background: theme.pillBg,
-              border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.10)"}`,
-              color:      theme.headingColor,
+              background: downloaded
+                ? "rgba(34,197,94,0.12)"
+                : theme.pillBg,
+              border: downloaded
+                ? "1px solid rgba(34,197,94,0.30)"
+                : `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.10)"}`,
+              color: downloaded ? "#22c55e" : theme.headingColor,
             }}
           >
-            {downloading
-              ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
-              : <Download className="w-4 h-4" strokeWidth={2} />
-            }
-            {downloading ? "Preparing…" : "Download Receipt"}
+            {downloading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
+                <span>Downloading Bill…</span>
+              </>
+            ) : downloaded ? (
+              <>
+                <CheckCircle className="w-4 h-4 text-emerald-400" strokeWidth={2.5} />
+                <span>Bill Downloaded (Tap to re-download)</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" strokeWidth={2} />
+                <span>Download Bill</span>
+              </>
+            )}
           </button>
 
           {/* ── Feedback ──────────────────────────────────────────────────── */}
