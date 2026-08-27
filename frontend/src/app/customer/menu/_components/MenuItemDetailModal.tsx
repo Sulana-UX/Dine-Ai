@@ -97,7 +97,7 @@ export default function MenuItemDetailModal({ item, onClose, onAdd }: Props) {
 
       {/* ── Panel ───────────────────────────────────────────────────────────── */}
       <motion.div
-        className="fixed z-50 flex flex-col rounded-3xl overflow-hidden"
+        className="fixed z-50 flex flex-col rounded-3xl overflow-hidden font-poppins"
         style={{
           top:    "50%",
           left:   "50%",

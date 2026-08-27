@@ -426,7 +426,7 @@ function RecoCarousel({
 
       {/* Carousel */}
       <div
-        className="flex gap-2.5 overflow-x-auto pb-1 -mx-4 px-4"
+        className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 font-poppins"
         style={{ scrollbarWidth: "none" }}
       >
         {recos.map((reco, i) => {
@@ -437,56 +437,49 @@ function RecoCarousel({
           return (
             <motion.div
               key={reco.id}
-              className="relative flex-shrink-0 w-[178px]"
+              className="relative flex-shrink-0 w-[184px]"
               initial={{ opacity: 0, x: 24 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.08, duration: 0.35, ease: "easeOut" }}
-              whileHover={{ y: -2, transition: { duration: 0.18 } }}
+              whileHover={{ y: -3, transition: { duration: 0.18 } }}
             >
               {/* Card */}
               <div
-                className="relative w-full overflow-hidden flex flex-col"
-                style={{
-                  borderRadius: 16,
-                  background:   "linear-gradient(170deg, rgba(18,13,8,0.99) 0%, rgba(8,6,4,0.99) 100%)",
-                  border:       inCartReco
-                    ? "1px solid rgba(217,119,6,0.40)"
-                    : "1px solid rgba(255,255,255,0.07)",
-                  boxShadow:    inCartReco
-                    ? "0 0 0 1px rgba(180,83,9,0.10), 0 6px 24px rgba(0,0,0,0.55)"
-                    : "0 4px 16px rgba(0,0,0,0.45)",
-                  transition:   "border-color 0.25s ease, box-shadow 0.25s ease",
-                }}
+                className={`relative w-full overflow-hidden flex flex-col rounded-2xl transition-all duration-300 ${
+                  inCartReco
+                    ? "border border-amber-500/50 shadow-[0_8px_24px_rgba(217,119,6,0.22)] bg-gradient-to-b from-[#1c140e] to-[#0d0a07]"
+                    : "border border-white/[0.08] hover:border-amber-500/35 hover:shadow-[0_8px_24px_rgba(0,0,0,0.60)] bg-gradient-to-b from-[#16120e] to-[#0a0806]"
+                }`}
               >
                 {/* Image — 4:3 landscape */}
-                <div className="relative overflow-hidden" style={{ aspectRatio: "4/3" }}>
+                <div className="relative overflow-hidden aspect-[4/3] rounded-t-2xl">
                   {reco.item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={reco.item.imageUrl}
                       alt={reco.item.name}
-                      className={`w-full h-full object-cover transition-transform duration-500 hover:scale-[1.04] ${unavailable ? "opacity-30" : ""}`}
+                      className={`w-full h-full object-cover transition-transform duration-500 hover:scale-105 ${unavailable ? "opacity-30" : ""}`}
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center" style={{ background: "rgba(255,255,255,0.02)" }}>
-                      <ImageIcon className="w-7 h-7" style={{ color: "rgba(217,119,6,0.20)" }} strokeWidth={1.5} />
+                    <div className="w-full h-full flex items-center justify-center bg-white/[0.02]">
+                      <ImageIcon className="w-7 h-7 text-amber-500/25" strokeWidth={1.5} />
                     </div>
                   )}
 
                   {/* Gradient + reason text overlay */}
                   <div
                     className="absolute bottom-0 inset-x-0 px-2.5 pt-8 pb-2"
-                    style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, transparent 100%)" }}
+                    style={{ background: "linear-gradient(to top, rgba(0,0,0,0.90) 0%, transparent 100%)" }}
                   >
-                    <p className="text-[9px] font-semibold leading-snug line-clamp-2" style={{ color: "rgba(251,191,36,0.85)" }}>
+                    <p className="text-[10px] font-medium leading-snug line-clamp-2 text-amber-200/90 drop-shadow-sm">
                       {reco.reason}
                     </p>
                   </div>
 
                   {/* Unavailable */}
                   {unavailable && (
-                    <div className="absolute inset-0 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.52)" }}>
-                      <span className="text-[8px] font-black tracking-[0.18em] uppercase px-2.5 py-1 rounded-full" style={{ background: "rgba(0,0,0,0.72)", border: "1px solid rgba(255,255,255,0.10)", color: "rgba(255,255,255,0.45)" }}>
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-[2px]">
+                      <span className="text-[8px] font-black tracking-[0.18em] uppercase px-2.5 py-1 rounded-full bg-black/80 border border-white/10 text-white/50">
                         Unavailable
                       </span>
                     </div>
@@ -494,13 +487,13 @@ function RecoCarousel({
                 </div>
 
                 {/* Body */}
-                <div className="px-2.5 pt-2 pb-2.5 flex flex-col gap-1.5">
-                  <p className="text-[11px] font-bold leading-snug line-clamp-1" style={{ color: "rgba(255,255,255,0.88)" }}>
+                <div className="p-3 flex flex-col gap-2">
+                  <p className="font-poppins font-bold text-[12px] leading-snug line-clamp-1 text-white/90">
                     {reco.item.name}
                   </p>
 
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-[13px] font-black tabular-nums" style={{ color: "#fbbf24" }}>
+                  <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                    <span className="font-poppins font-extrabold text-[14px] text-amber-400 tabular-nums">
                       {lkr(reco.item.price)}
                     </span>
 
@@ -508,25 +501,21 @@ function RecoCarousel({
                       <button
                         disabled={unavailable}
                         onClick={() => onAdd(reco.item)}
-                        className="flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black text-white active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-transform"
-                        style={{ background: "linear-gradient(135deg, #78350f 0%, #b45309 45%, #d97706 100%)" }}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-md active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150 bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-500"
                       >
-                        <Plus className="w-2.5 h-2.5" strokeWidth={2.5} />
+                        <Plus className="w-3 h-3" strokeWidth={2.5} />
                         Add
                       </button>
                     ) : (
-                      <div
-                        className="flex items-center rounded-lg overflow-hidden"
-                        style={{ background: "rgba(217,119,6,0.12)", border: "1px solid rgba(217,119,6,0.35)" }}
-                      >
-                        <button onClick={() => onDec(reco.item.id)} className="w-7 h-7 flex items-center justify-center text-amber-400 active:scale-75 transition-transform">
-                          <Minus className="w-2.5 h-2.5" strokeWidth={2.5} />
+                      <div className="flex items-center rounded-xl overflow-hidden bg-amber-500/15 border border-amber-500/35 p-0.5">
+                        <button onClick={() => onDec(reco.item.id)} className="w-6 h-6 flex items-center justify-center text-amber-300 active:scale-75 transition-transform">
+                          <Minus className="w-3 h-3" strokeWidth={2.5} />
                         </button>
-                        <span className="text-[11px] font-black text-amber-300 min-w-[16px] text-center select-none tabular-nums">
+                        <span className="font-poppins font-bold text-[12px] text-amber-200 min-w-[18px] text-center select-none tabular-nums">
                           {qty}
                         </span>
-                        <button onClick={() => onInc(reco.item.id)} className="w-7 h-7 flex items-center justify-center text-amber-400 active:scale-75 transition-transform">
-                          <Plus className="w-2.5 h-2.5" strokeWidth={2.5} />
+                        <button onClick={() => onInc(reco.item.id)} className="w-6 h-6 flex items-center justify-center text-amber-300 active:scale-75 transition-transform">
+                          <Plus className="w-3 h-3" strokeWidth={2.5} />
                         </button>
                       </div>
                     )}
@@ -674,198 +663,132 @@ function MenuItemCard({
   onDetailOpen: () => void;
 }) {
   const unavailable = !item.isAvailable;
-  const [localQty, setLocalQty] = useState(1);
-  const [prevQty,  setPrevQty]  = useState(qty);
-
-  if (prevQty !== qty) {
-    setPrevQty(qty);
-    if (qty === 0) setLocalQty(1);
-  }
-
   const inCart = qty > 0;
 
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 28, scale: 0.96 }}
+      initial={{ opacity: 0, y: 24, scale: 0.96 }}
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
-      viewport={{ once: true, amount: 0.06 }}
+      viewport={{ once: true, amount: 0.05 }}
       transition={{
         delay:    Math.min(index, 6) * 0.04,
-        duration: 0.42,
+        duration: 0.40,
         ease:     [0.22, 1, 0.36, 1],
       }}
-      className="relative w-full cursor-pointer group"
+      className="relative w-full cursor-pointer group font-poppins"
       onClick={onDetailOpen}
     >
-      {/* Card */}
+      {/* Card Container */}
       <div
-        className="relative w-full overflow-hidden flex flex-col h-full"
-        style={{
-          borderRadius: 18,
-          background:   "linear-gradient(170deg, rgba(18,13,8,0.99) 0%, rgba(8,6,4,0.99) 100%)",
-          border:       inCart
-            ? "1px solid rgba(217,119,6,0.42)"
-            : "1px solid rgba(255,255,255,0.07)",
-          boxShadow:    inCart
-            ? "0 0 0 1px rgba(180,83,9,0.12), 0 8px 32px rgba(0,0,0,0.55)"
-            : "0 4px 18px rgba(0,0,0,0.45)",
-          transition:   "border-color 0.25s ease, box-shadow 0.25s ease",
-        }}
+        className={`relative w-full overflow-hidden flex flex-col h-full rounded-[22px] transition-all duration-300 ${
+          inCart
+            ? "border border-amber-500/50 shadow-[0_10px_30px_rgba(217,119,6,0.22)] bg-gradient-to-b from-[#1c140e] to-[#0d0a07]"
+            : "border border-white/[0.08] hover:border-amber-500/40 hover:shadow-[0_12px_32px_rgba(0,0,0,0.65)] bg-gradient-to-b from-[#16120e]/95 to-[#0a0806]/98 hover:-translate-y-1"
+        }`}
       >
-        {/* ── Image (portrait 3:4) ────────────────────────────────────── */}
-        <div className="relative w-full flex-shrink-0 overflow-hidden" style={{ aspectRatio: "3/4" }}>
+        {/* ── Image Area ────────────────────────────────────── */}
+        <div className="relative w-full flex-shrink-0 overflow-hidden aspect-[4/3] sm:aspect-[3/4] rounded-t-[21px]">
           {item.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={item.imageUrl}
               alt={item.name}
-              className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04] ${unavailable ? "opacity-30" : ""}`}
+              className={`w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${
+                unavailable ? "opacity-30 grayscale" : ""
+              }`}
             />
           ) : (
-            <div
-              className="w-full h-full flex items-center justify-center"
-              style={{ background: "rgba(255,255,255,0.02)" }}
-            >
-              <ImageIcon className="w-8 h-8" style={{ color: "rgba(217,119,6,0.22)" }} strokeWidth={1.5} />
+            <div className="w-full h-full flex items-center justify-center bg-white/[0.02]">
+              <ImageIcon className="w-9 h-9 text-amber-500/25" strokeWidth={1.5} />
             </div>
           )}
 
-          {/* Deep gradient — fades to near-black at bottom */}
+          {/* Deep Cinematic Gradient Overlay */}
           <div
             className="absolute inset-0 pointer-events-none"
-            style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.0) 35%, rgba(0,0,0,0.92) 100%)" }}
+            style={{
+              background:
+                "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.0) 40%, rgba(10,8,6,0.92) 100%)",
+            }}
           />
+
+          {/* Floating Badges */}
+          <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1 pointer-events-none z-10">
+            {/* AI Tag */}
+            {item.aiTags[0] && !unavailable ? (
+              <div className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-600/90 to-orange-600/90 backdrop-blur-md border border-amber-300/30 shadow-md flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5 text-amber-200" />
+                <span className="text-[8.5px] font-bold text-amber-100 uppercase tracking-wider">
+                  {item.aiTags[0]}
+                </span>
+              </div>
+            ) : <div />}
+
+            {/* Prep Time Pill */}
+            {!unavailable && (
+              <div className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 flex items-center gap-1 text-[9.5px] font-medium text-white/85 shadow-sm">
+                <Clock className="w-2.5 h-2.5 text-amber-400" strokeWidth={2} />
+                <span>{item.estimatedPrepTime}m</span>
+              </div>
+            )}
+          </div>
 
           {/* Unavailable overlay */}
           {unavailable && (
-            <div className="absolute inset-0 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.52)" }}>
-              <span
-                className="text-[8px] font-black tracking-[0.18em] uppercase px-2.5 py-1 rounded-full"
-                style={{
-                  background: "rgba(0,0,0,0.72)",
-                  border:     "1px solid rgba(255,255,255,0.10)",
-                  color:      "rgba(255,255,255,0.45)",
-                }}
-              >
-                Unavailable
+            <div className="absolute inset-0 flex items-center justify-center bg-black/65 backdrop-blur-[2px] z-10">
+              <span className="text-[9px] font-black tracking-[0.2em] uppercase px-3 py-1 rounded-full bg-black/80 border border-white/20 text-white/60 shadow-lg">
+                Sold Out
               </span>
             </div>
           )}
+        </div>
 
-          {/* AI tag — top left */}
-          {item.aiTags[0] && !unavailable && (
-            <div
-              className="absolute top-2 left-2 px-1.5 py-0.5 rounded-full"
-              style={{
-                background: "rgba(100,42,10,0.92)",
-                border:     "1px solid rgba(251,191,36,0.24)",
-              }}
-            >
-              <span className="text-[7.5px] font-bold text-amber-300 leading-none tracking-wide">
-                {item.aiTags[0]}
-              </span>
-            </div>
-          )}
+        {/* ── Card Body ───────────────────────────────────────────────── */}
+        <div className="flex flex-col flex-1 w-full p-3 sm:p-3.5 gap-2.5">
+          {/* Title & Price Header */}
+          <div className="flex-1 flex flex-col justify-between gap-1.5">
+            <h3 className="font-poppins font-bold text-[13px] sm:text-[14px] leading-snug line-clamp-2 text-white/95 group-hover:text-amber-200 transition-colors">
+              {item.name}
+            </h3>
 
-          {/* Price + time — overlaid on image bottom */}
-          <div className="absolute bottom-0 inset-x-0 px-2.5 pb-2.5 flex items-end justify-between pointer-events-none">
-            <span
-              className="text-[14px] font-black tabular-nums leading-none"
-              style={{ color: "#fbbf24", textShadow: "0 1px 8px rgba(0,0,0,0.90)" }}
-            >
-              {lkr(item.price)}
-            </span>
-            <div className="flex items-center gap-0.5">
-              <Clock className="w-2.5 h-2.5" style={{ color: "rgba(255,255,255,0.40)" }} strokeWidth={2} />
-              <span
-                className="text-[9px] font-medium"
-                style={{ color: "rgba(255,255,255,0.40)", textShadow: "0 1px 4px rgba(0,0,0,0.80)" }}
-              >
-                ~{item.estimatedPrepTime}m
+            <div className="flex items-baseline justify-between mt-auto pt-1">
+              <span className="font-poppins font-extrabold text-[15px] sm:text-[16px] text-amber-400 tracking-tight tabular-nums drop-shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
+                {lkr(item.price)}
               </span>
             </div>
           </div>
-        </div>
 
-        {/* ── Card body ───────────────────────────────────────────────── */}
-        <div className="flex flex-col flex-1 w-full px-2.5 pt-2 pb-2.5 gap-2">
-          {/* Name */}
-          <h3
-            className="text-[11px] sm:text-[12px] font-bold leading-snug line-clamp-2 flex-1"
-            style={{ color: "rgba(255,255,255,0.88)" }}
-          >
-            {item.name}
-          </h3>
-
-          {/* Add / qty control */}
-          <div onClick={(e) => e.stopPropagation()}>
+          {/* Action / Quantity Controls */}
+          <div onClick={(e) => e.stopPropagation()} className="pt-1">
             {qty === 0 ? (
-              <div className="space-y-1.5">
-                {/* Pre-cart qty stepper */}
-                <div
-                  className="flex items-center rounded-xl overflow-hidden"
-                  style={{
-                    background: "rgba(255,255,255,0.04)",
-                    border:     "1px solid rgba(255,255,255,0.08)",
-                  }}
-                >
-                  <button
-                    onClick={() => setLocalQty((q) => Math.max(1, q - 1))}
-                    disabled={localQty <= 1}
-                    className="flex-1 py-1.5 flex items-center justify-center active:scale-90 transition-transform disabled:opacity-20"
-                    style={{ color: "rgba(255,255,255,0.45)" }}
-                  >
-                    <Minus className="w-3 h-3" strokeWidth={2.5} />
-                  </button>
-                  <span
-                    className="text-[12px] font-black px-2 select-none tabular-nums"
-                    style={{ color: "rgba(255,255,255,0.85)" }}
-                  >
-                    {localQty}
-                  </span>
-                  <button
-                    onClick={() => setLocalQty((q) => q + 1)}
-                    className="flex-1 py-1.5 flex items-center justify-center active:scale-90 transition-transform"
-                    style={{ color: "rgba(255,255,255,0.45)" }}
-                  >
-                    <Plus className="w-3 h-3" strokeWidth={2.5} />
-                  </button>
-                </div>
-                {/* Add to Cart button */}
-                <button
-                  disabled={unavailable}
-                  onClick={() => onAddQty(localQty)}
-                  className="w-full flex items-center justify-center gap-1 py-1.5 rounded-xl text-[10px] sm:text-[11px] font-black tracking-wide text-white active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-transform"
-                  style={{ background: "linear-gradient(135deg, #78350f 0%, #b45309 45%, #d97706 100%)" }}
-                >
-                  <Plus className="w-2.5 h-2.5" strokeWidth={2.5} />
-                  {localQty > 1 ? `Add ${localQty}` : "Add to Cart"}
-                </button>
-              </div>
-            ) : (
-              <div
-                className="flex items-center rounded-xl overflow-hidden"
-                style={{
-                  background: "rgba(217,119,6,0.12)",
-                  border:     "1px solid rgba(217,119,6,0.35)",
-                }}
+              <button
+                disabled={unavailable}
+                onClick={() => onAddQty(1)}
+                className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-[11px] sm:text-[12px] font-bold tracking-wide text-white transition-all duration-200 active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed shadow-md bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-amber-500 hover:to-orange-500 hover:shadow-orange-500/25"
               >
+                <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                <span>Add</span>
+              </button>
+            ) : (
+              <div className="flex items-center rounded-xl overflow-hidden bg-amber-500/15 border border-amber-500/40 p-0.5 shadow-sm">
                 <button
                   onClick={onDec}
-                  className="flex-1 py-2 flex items-center justify-center text-amber-400 active:scale-90 transition-transform"
+                  className="flex-1 py-1.5 flex items-center justify-center text-amber-300 hover:text-white hover:bg-amber-500/30 rounded-lg active:scale-90 transition-all"
+                  aria-label="Decrease"
                 >
-                  <Minus className="w-3 h-3" strokeWidth={2.5} />
+                  <Minus className="w-3.5 h-3.5" strokeWidth={2.5} />
                 </button>
-                <span className="text-[13px] font-black px-2 select-none text-amber-300 tabular-nums">
+                <span className="font-poppins font-extrabold text-[13px] sm:text-[14px] px-2.5 select-none text-amber-200 tabular-nums">
                   {qty}
                 </span>
                 <button
                   onClick={onInc}
-                  className="flex-1 py-2 flex items-center justify-center text-amber-400 active:scale-90 transition-transform"
+                  className="flex-1 py-1.5 flex items-center justify-center text-amber-300 hover:text-white hover:bg-amber-500/30 rounded-lg active:scale-90 transition-all"
+                  aria-label="Increase"
                 >
-                  <Plus className="w-3 h-3" strokeWidth={2.5} />
+                  <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
                 </button>
               </div>
             )}
@@ -1284,7 +1207,7 @@ export default function CustomerMenuClient() {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <motion.div
-      className="min-h-screen pb-16"
+      className="min-h-screen pb-16 font-poppins"
       style={{ backgroundColor: "#0a0908" }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}

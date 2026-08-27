@@ -87,3 +87,8 @@
     color: var(--dm-text);
   }
 }
+
+.font-poppins {
+  font-family: var(--font-poppins), 'Poppins', sans-serif;
+}
+
