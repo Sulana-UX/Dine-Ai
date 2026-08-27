@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { CartEntry, OrderItemStatus } from "@/store/useCartStore";
 import type { StoreSettings } from "@/hooks/useStoreSettings";
+import { type ThemePalette, getThemePalette } from "@/lib/themePalettes";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -115,53 +116,55 @@ function loadPayhereScript(): Promise<void> {
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function MethodCard({
-  icon, label, description, selected, onClick,
+  icon, label, description, selected, onClick, theme,
 }: {
   icon:        React.ReactNode;
   label:       string;
   description: string;
   selected:    boolean;
   onClick:     () => void;
+  theme:       ThemePalette;
 }) {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all active:scale-[0.98] text-left"
+      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all active:scale-[0.98] text-left font-poppins"
       style={selected ? {
-        background:  "rgba(251,191,36,0.10)",
-        border:      "1.5px solid rgba(251,191,36,0.45)",
+        background:  theme.lightBg,
+        border:      `1.5px solid ${theme.primary}60`,
+        boxShadow:   `0 0 18px ${theme.glowColor}`,
       } : {
-        background:  "rgba(255,255,255,0.04)",
-        border:      "1.5px solid rgba(255,255,255,0.08)",
+        background:  theme.pillBg,
+        border:      `1.5px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}`,
       }}
     >
       <div
         className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
         style={{
-          background: selected ? "rgba(251,191,36,0.15)" : "rgba(255,255,255,0.07)",
+          background: selected ? theme.lightBg : (theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.07)"),
         }}
       >
         {icon}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-black" style={{ color: selected ? "rgba(251,191,36,0.95)" : "rgba(255,255,255,0.80)" }}>
+        <p className="text-[13px] font-black" style={{ color: selected ? theme.textColor : theme.headingColor }}>
           {label}
         </p>
-        <p className="text-[11px] mt-0.5" style={{ color: "rgba(255,255,255,0.35)" }}>
+        <p className="text-[11px] mt-0.5" style={{ color: selected ? theme.subtextColor : theme.mutedColor }}>
           {description}
         </p>
       </div>
       <div
-        className="w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center"
+        className="w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all"
         style={selected ? {
-          background:  "rgba(251,191,36,0.90)",
-          borderColor: "rgba(251,191,36,0.90)",
+          background:  theme.primary,
+          borderColor: theme.primary,
         } : {
           background:  "transparent",
-          borderColor: "rgba(255,255,255,0.22)",
+          borderColor: theme.isLight ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.22)",
         }}
       >
-        {selected && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
+        {selected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
       </div>
     </button>
   );
@@ -185,6 +188,7 @@ export default function CheckoutScreen({
   isGroupOrder,
   memberCount = 1,
   onSplitTypeChange,
+  theme: customTheme,
 }: {
   onBack:               () => void;
   onCounterRequested:   (paymentId: number) => void;
@@ -201,7 +205,9 @@ export default function CheckoutScreen({
   isGroupOrder:         boolean;
   memberCount?:         number;
   onSplitTypeChange?:   (v: SplitType) => void;
+  theme?:               ThemePalette;
 }) {
+  const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
   const [method,    setMethod]    = useState<PaymentMethod>("COUNTER");
   const [splitType, setSplitTypeState] = useState<SplitType>("FULL");
   function setSplitType(v: SplitType) { setSplitTypeState(v); onSplitTypeChange?.(v); }
@@ -339,20 +345,20 @@ export default function CheckoutScreen({
       {/* Header */}
       <div
         className="flex items-center gap-3 px-5 pt-5 pb-4 flex-shrink-0"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+        style={{ borderBottom: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}` }}
       >
         <button
           onClick={onBack}
           className="w-8 h-8 rounded-xl flex items-center justify-center active:scale-90 transition-transform flex-shrink-0"
-          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.45)" }}
+          style={{ background: theme.pillBg, color: theme.mutedColor }}
         >
           <ArrowLeft className="w-4 h-4" strokeWidth={2} />
         </button>
         <div>
-          <h2 className="text-[15px] font-black leading-none" style={{ color: "rgba(255,255,255,0.95)" }}>
+          <h2 className="text-[15px] font-black leading-none" style={{ color: theme.headingColor }}>
             Checkout
           </h2>
-          <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.28)" }}>
+          <p className="text-[10px] mt-0.5" style={{ color: theme.mutedColor }}>
             Order #{orderId} · Table {tableNumber}
           </p>
         </div>
@@ -364,38 +370,52 @@ export default function CheckoutScreen({
         {/* Bill summary */}
         <div
           className="rounded-2xl p-4 space-y-2"
-          style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
+          style={{
+            background: theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)",
+            border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)"}`,
+          }}
         >
-          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.mutedColor }}>
             Bill Summary
           </p>
           {confirmedEntries.map((e, i) => (
             <div key={i} className="flex items-center justify-between gap-2">
-              <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+              <span className="text-[12px]" style={{ color: theme.subtextColor }}>
                 {e.qty}× {e.item.name}
-                {e.addedBy && <span className="ml-1.5 text-[10px]" style={{ color: "rgba(217,119,6,0.75)" }}>({e.addedBy})</span>}
+                {e.addedBy && (
+                  <span
+                    className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                    style={{
+                      background: theme.lightBg,
+                      color:      theme.textColor,
+                      border:     `1px solid ${theme.primary}30`,
+                    }}
+                  >
+                    {e.addedBy}
+                  </span>
+                )}
               </span>
-              <span className="text-[12px] font-semibold text-amber-400/80 tabular-nums flex-shrink-0">
+              <span className="text-[12px] font-semibold tabular-nums flex-shrink-0" style={{ color: theme.textColor }}>
                 {lkr(e.item.price * e.qty)}
               </span>
             </div>
           ))}
-          <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 8, marginTop: 4 }} className="space-y-1.5">
-            <div className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+          <div style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)"}`, paddingTop: 8, marginTop: 4 }} className="space-y-1.5">
+            <div className="flex justify-between text-[11px]" style={{ color: theme.mutedColor }}>
               <span>Subtotal</span><span>{lkr(totalSubtotal)}</span>
             </div>
             {settings.serviceCharge > 0 && (
-              <div className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+              <div className="flex justify-between text-[11px]" style={{ color: theme.mutedColor }}>
                 <span>Service Charge ({settings.serviceCharge}%)</span><span>{lkr(serviceCharge)}</span>
               </div>
             )}
             {settings.taxRate > 0 && (
-              <div className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+              <div className="flex justify-between text-[11px]" style={{ color: theme.mutedColor }}>
                 <span>Tax ({settings.taxRate}%)</span><span>{lkr(tax)}</span>
               </div>
             )}
             {expressActive && (
-              <div className="flex justify-between text-[11px]" style={{ color: "rgba(251,191,36,0.65)" }}>
+              <div className="flex justify-between text-[11px]" style={{ color: theme.textColor }}>
                 <span className="flex items-center gap-1">
                   <Zap className="w-3 h-3" strokeWidth={2.5} />Express
                 </span>
@@ -403,14 +423,14 @@ export default function CheckoutScreen({
               </div>
             )}
             {hasAlreadyPaid && (
-              <div className="flex justify-between text-[12px] pt-1" style={{ borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(134,239,172,0.80)" }}>
+              <div className="flex justify-between text-[12px] pt-1" style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}`, color: "rgba(134,239,172,0.80)" }}>
                 <span>Already paid</span>
                 <span>−{lkr(alreadyPaid)}</span>
               </div>
             )}
-            <div className="flex justify-between text-[14px] font-black pt-1" style={{ color: "rgba(255,255,255,0.92)", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+            <div className="flex justify-between text-[14px] font-black pt-1" style={{ color: theme.headingColor, borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)"}` }}>
               <span>{hasAlreadyPaid ? "Remaining" : "Total"}</span>
-              <span className="text-amber-400">{lkr(hasAlreadyPaid ? remainingGrandTotal : grandTotal)}</span>
+              <span style={{ color: theme.textColor }}>{lkr(hasAlreadyPaid ? remainingGrandTotal : grandTotal)}</span>
             </div>
           </div>
         </div>
@@ -418,13 +438,13 @@ export default function CheckoutScreen({
         {/* Split toggle — group orders only */}
         {isGroupOrder && effectiveMemberCount > 1 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.mutedColor }}>
               How to Pay
             </p>
             {/* 3-way segmented control */}
             <div
               className="flex rounded-2xl overflow-hidden"
-              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+              style={{ background: theme.pillBg, border: `1px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}` }}
             >
               {([
                 { value: "FULL" as const,         label: "Full Bill" },
@@ -436,10 +456,10 @@ export default function CheckoutScreen({
                   onClick={() => setSplitType(opt.value)}
                   className="flex-1 py-2.5 text-[11px] font-black transition-all"
                   style={splitType === opt.value ? {
-                    background: "rgba(251,191,36,0.15)",
-                    color:      "rgba(251,191,36,0.95)",
+                    background: theme.lightBg,
+                    color:      theme.textColor,
                   } : {
-                    color: "rgba(255,255,255,0.35)",
+                    color: theme.mutedColor,
                   }}
                 >
                   {opt.label}
@@ -463,48 +483,48 @@ export default function CheckoutScreen({
                       className="rounded-2xl p-3.5 space-y-1"
                       style={{
                         background: bill.nickname === guestNickname
-                          ? "rgba(251,191,36,0.07)"
-                          : "rgba(255,255,255,0.03)",
+                          ? theme.lightBg
+                          : (theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)"),
                         border: bill.nickname === guestNickname
-                          ? "1px solid rgba(251,191,36,0.20)"
-                          : "1px solid rgba(255,255,255,0.05)",
+                          ? `1px solid ${theme.primary}35`
+                          : `1px solid ${theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}`,
                       }}
                     >
                       <div className="flex items-center justify-between">
                         <span
                           className="text-[12px] font-black"
-                          style={{ color: bill.nickname === guestNickname ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.65)" }}
+                          style={{ color: bill.nickname === guestNickname ? theme.textColor : theme.headingColor }}
                         >
                           {bill.nickname}{bill.nickname === guestNickname ? " (You)" : ""}
                         </span>
-                        <span className="text-[13px] font-black text-amber-400">{lkr(bill.total)}</span>
+                        <span className="text-[13px] font-black" style={{ color: theme.textColor }}>{lkr(bill.total)}</span>
                       </div>
                       <div className="space-y-0.5">
                         {bill.entries.map((e, i) => (
-                          <div key={i} className="flex justify-between text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+                          <div key={i} className="flex justify-between text-[11px]" style={{ color: theme.mutedColor }}>
                             <span>{e.qty}× {e.item.name}</span>
                             <span>{lkr(e.item.price * e.qty)}</span>
                           </div>
                         ))}
                         {bill.serviceCharge > 0 && (
-                          <div className="flex justify-between text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                          <div className="flex justify-between text-[10px]" style={{ color: theme.mutedColor }}>
                             <span>Service charge</span><span>{lkr(bill.serviceCharge)}</span>
                           </div>
                         )}
                         {bill.tax > 0 && (
-                          <div className="flex justify-between text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                          <div className="flex justify-between text-[10px]" style={{ color: theme.mutedColor }}>
                             <span>Tax</span><span>{lkr(bill.tax)}</span>
                           </div>
                         )}
                         {bill.expressFee > 0 && (
-                          <div className="flex justify-between text-[10px]" style={{ color: "rgba(251,191,36,0.55)" }}>
+                          <div className="flex justify-between text-[10px]" style={{ color: theme.textColor }}>
                             <span>Express (share)</span><span>+{lkr(bill.expressFee)}</span>
                           </div>
                         )}
                       </div>
                     </div>
                   ))}
-                  <p className="text-[10px] text-center" style={{ color: "rgba(255,255,255,0.20)" }}>
+                  <p className="text-[10px] text-center" style={{ color: theme.mutedColor }}>
                     You&apos;re paying your share only
                   </p>
                 </motion.div>
@@ -521,19 +541,19 @@ export default function CheckoutScreen({
                 >
                   <div
                     className="rounded-2xl p-4 space-y-2"
-                    style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.18)" }}
+                    style={{ background: theme.lightBg, border: `1px solid ${theme.primary}30` }}
                   >
                     <div className="flex items-center gap-2">
-                      <Users className="w-3.5 h-3.5 text-amber-400/70" strokeWidth={2} />
-                      <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(251,191,36,0.60)" }}>
+                      <Users className="w-3.5 h-3.5" style={{ color: theme.primary }} strokeWidth={2} />
+                      <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.textColor }}>
                         Split Equally · {remainingMemberCount} {remainingMemberCount === 1 ? "Person" : "People"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+                      <span className="text-[12px]" style={{ color: theme.subtextColor }}>
                         {lkr(remainingGrandTotal)} ÷ {remainingMemberCount}
                       </span>
-                      <span className="text-[16px] font-black text-amber-400">
+                      <span className="text-[16px] font-black" style={{ color: theme.textColor }}>
                         {lkr(remainingGrandTotal / remainingMemberCount)}
                       </span>
                     </div>
@@ -542,7 +562,7 @@ export default function CheckoutScreen({
                         {paidMemberCount} {paidMemberCount === 1 ? "person has" : "people have"} already paid their share
                       </p>
                     )}
-                    <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                    <p className="text-[10px]" style={{ color: theme.mutedColor }}>
                       Remaining balance split equally among {remainingMemberCount} {remainingMemberCount === 1 ? "person" : "people"}
                     </p>
                   </div>
@@ -554,25 +574,28 @@ export default function CheckoutScreen({
 
         {/* Payment method */}
         <div className="space-y-2">
-          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.mutedColor }}>
             Payment Method
           </p>
           <MethodCard
-            icon={<UtensilsCrossed className="w-4 h-4" style={{ color: method === "COUNTER" ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.45)" }} strokeWidth={2} />}
+            theme={theme}
+            icon={<UtensilsCrossed className="w-4 h-4" style={{ color: method === "COUNTER" ? theme.textColor : theme.mutedColor }} strokeWidth={2} />}
             label="Pay at Counter"
             description="Cash or card — waiter will come to you"
             selected={method === "COUNTER"}
             onClick={() => setMethod("COUNTER")}
           />
           <MethodCard
-            icon={<CreditCard className="w-4 h-4" style={{ color: method === "CARD" ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.45)" }} strokeWidth={2} />}
+            theme={theme}
+            icon={<CreditCard className="w-4 h-4" style={{ color: method === "CARD" ? theme.textColor : theme.mutedColor }} strokeWidth={2} />}
             label="Card Payment"
             description="Visa · Mastercard · Amex via PayHere"
             selected={method === "CARD"}
             onClick={() => setMethod("CARD")}
           />
           <MethodCard
-            icon={<Smartphone className="w-4 h-4" style={{ color: method === "WALLET" ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.45)" }} strokeWidth={2} />}
+            theme={theme}
+            icon={<Smartphone className="w-4 h-4" style={{ color: method === "WALLET" ? theme.textColor : theme.mutedColor }} strokeWidth={2} />}
             label="Digital Wallet"
             description="eZCash · mCash · Frimi · iPay"
             selected={method === "WALLET"}
@@ -594,8 +617,8 @@ export default function CheckoutScreen({
           disabled={loading}
           className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           style={{
-            background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
-            boxShadow:  loading ? "none" : "0 6px 28px rgba(180,83,9,0.50)",
+            background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+            boxShadow:  loading ? "none" : `0 6px 28px ${theme.glowColor}`,
           }}
         >
           {loading
@@ -609,7 +632,7 @@ export default function CheckoutScreen({
               : `Pay ${lkr(amountDue)}`
           }
         </button>
-        <p className="text-center text-[10px]" style={{ color: "rgba(255,255,255,0.18)" }}>
+        <p className="text-center text-[10px]" style={{ color: theme.mutedColor }}>
           {method === "COUNTER"
             ? "Your waiter will come to collect payment"
             : "Card details are handled securely by PayHere · We never see them"
@@ -622,11 +645,12 @@ export default function CheckoutScreen({
 
 // ── Waiting for waiter screen ─────────────────────────────────────────────────
 
-export function WaitingForWaiterScreen({ onCancel }: { onCancel: () => void }) {
+export function WaitingForWaiterScreen({ onCancel, theme: customTheme }: { onCancel: () => void; theme?: ThemePalette }) {
+  const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
   return (
     <motion.div
       key="waiting"
-      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12"
+      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12 font-poppins"
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
@@ -637,30 +661,30 @@ export function WaitingForWaiterScreen({ onCancel }: { onCancel: () => void }) {
           <motion.div
             key={i}
             className="absolute rounded-full border"
-            style={{ width: 64 + i * 32, height: 64 + i * 32, borderColor: `rgba(251,191,36,${0.30 - i * 0.08})` }}
+            style={{ width: 64 + i * 32, height: 64 + i * 32, borderColor: `${theme.primary}${Math.round((0.30 - i * 0.08) * 255).toString(16)}` }}
             animate={{ scale: [1, 1.10, 1], opacity: [0.5, 0.12, 0.5] }}
             transition={{ duration: 2.0, ease: "easeInOut", repeat: Infinity, delay: i * 0.35 }}
           />
         ))}
         <div
           className="relative z-10 w-16 h-16 rounded-full flex items-center justify-center"
-          style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.30)" }}
+          style={{ background: theme.lightBg, border: `1px solid ${theme.primary}45` }}
         >
-          <Clock className="w-7 h-7 text-amber-400" strokeWidth={1.8} />
+          <Clock className="w-7 h-7" style={{ color: theme.primary }} strokeWidth={1.8} />
         </div>
       </div>
       <div className="text-center space-y-2">
-        <h3 className="text-[18px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>
+        <h3 className="text-[18px] font-black" style={{ color: theme.headingColor }}>
           Waiting for Waiter
         </h3>
-        <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+        <p className="text-[12px]" style={{ color: theme.mutedColor }}>
           Your request has been sent · A waiter will come to your table shortly
         </p>
       </div>
       <button
         onClick={onCancel}
         className="text-[12px] font-semibold"
-        style={{ color: "rgba(255,255,255,0.28)" }}
+        style={{ color: theme.mutedColor }}
       >
         Cancel request
       </button>
@@ -683,6 +707,7 @@ export function PaidScreen({
   onDone,
   autoDownload,
   onAutoDownloadHandled,
+  theme: customTheme,
 }: {
   orderId:          number;
   tableNumber:      string;
@@ -694,12 +719,11 @@ export function PaidScreen({
   splitType:        SplitType;
   myBill?:          GuestBill;
   onDone:           (feedback: FeedbackData | null) => void;
-  // When true, the receipt download fires automatically once this screen
-  // mounts — used when a guest confirms the "download your bill?" prompt
-  // shown after a peer paid the full table bill on their own phone.
   autoDownload?:          boolean;
   onAutoDownloadHandled?: () => void;
+  theme?:           ThemePalette;
 }) {
+  const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
   const [feedbackRating,  setFeedbackRating]  = useState(0);
   const [dishRatings,     setDishRatings]     = useState<Record<number, number>>({});
   const [feedbackComment, setFeedbackComment] = useState("");
@@ -985,14 +1009,14 @@ export function PaidScreen({
         </div>
 
         <div className="text-center space-y-1.5">
-          <h3 className="text-[22px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+          <h3 className="text-[22px] font-black" style={{ color: theme.headingColor }}>
             Payment Confirmed
           </h3>
-          <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+          <p className="text-[11px]" style={{ color: theme.mutedColor }}>
             Order #{orderId} · Table {tableNumber}
           </p>
           {isPersonalBill && (
-            <p className="text-[10px] font-semibold" style={{ color: "rgba(251,191,36,0.65)" }}>
+            <p className="text-[10px] font-semibold" style={{ color: theme.textColor }}>
               Personal Bill · {guestNickname}
             </p>
           )}
@@ -1008,8 +1032,12 @@ export function PaidScreen({
           <button
             onClick={() => void downloadBill()}
             disabled={downloading}
-            className="w-full py-3.5 rounded-2xl text-[14px] font-black text-white active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-            style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
+            className="w-full py-3.5 rounded-2xl text-[14px] font-black active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+            style={{
+              background: theme.pillBg,
+              border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.10)"}`,
+              color:      theme.headingColor,
+            }}
           >
             {downloading
               ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
@@ -1021,14 +1049,17 @@ export function PaidScreen({
           {/* ── Feedback ──────────────────────────────────────────────────── */}
           <div
             className="w-full rounded-2xl p-4 space-y-4 font-poppins"
-            style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}
+            style={{
+              background: theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)",
+              border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}`,
+            }}
           >
             {/* 1. Overall Dining Experience */}
             <div className="text-center space-y-1.5">
-              <p className="text-[12px] font-bold tracking-wide text-white/95">
+              <p className="text-[12px] font-bold tracking-wide" style={{ color: theme.headingColor }}>
                 🌟 Overall Dining Experience
               </p>
-              <p className="text-[10px] text-white/45">
+              <p className="text-[10px]" style={{ color: theme.mutedColor }}>
                 Rate our service, speed & ambiance
               </p>
               <div className="flex justify-center gap-2 pt-1">
@@ -1043,8 +1074,8 @@ export function PaidScreen({
                       className="w-7 h-7 transition-colors"
                       strokeWidth={1.5}
                       style={{
-                        color: star <= feedbackRating ? "#fbbf24" : "rgba(255,255,255,0.18)",
-                        fill:  star <= feedbackRating ? "#fbbf24" : "transparent",
+                        color: star <= feedbackRating ? theme.textColor : (theme.isLight ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.18)"),
+                        fill:  star <= feedbackRating ? theme.textColor : "transparent",
                       }}
                     />
                   </button>
@@ -1054,12 +1085,12 @@ export function PaidScreen({
 
             {/* 2. Dish-by-Dish Ratings (if items were ordered) */}
             {uniqueOrderedItems.length > 0 && (
-              <div className="pt-3 border-t border-white/[0.07] space-y-2.5">
+              <div className="pt-3 space-y-2.5" style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}` }}>
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold text-amber-300/90 uppercase tracking-wider">
+                  <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: theme.textColor }}>
                     🍽️ Rate Your Dishes
                   </p>
-                  <span className="text-[9.5px] text-white/40">Tap stars per item</span>
+                  <span className="text-[9.5px]" style={{ color: theme.mutedColor }}>Tap stars per item</span>
                 </div>
 
                 <div className="space-y-2 max-h-52 overflow-y-auto pr-1" style={{ scrollbarWidth: "none" }}>
@@ -1068,7 +1099,11 @@ export function PaidScreen({
                     return (
                       <div
                         key={dish.id}
-                        className="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-white/[0.03] border border-white/[0.05]"
+                        className="flex items-center justify-between gap-2.5 p-2 rounded-xl"
+                        style={{
+                          background: theme.isLight ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.03)",
+                          border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}`,
+                        }}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           {dish.imageUrl ? (
@@ -1079,11 +1114,14 @@ export function PaidScreen({
                               className="w-8 h-8 rounded-lg object-cover flex-shrink-0"
                             />
                           ) : (
-                            <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0">
-                              <UtensilsCrossed className="w-3.5 h-3.5 text-amber-400/40" />
+                            <div
+                              className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                              style={{ background: theme.pillBg }}
+                            >
+                              <UtensilsCrossed className="w-3.5 h-3.5" style={{ color: theme.primary }} />
                             </div>
                           )}
-                          <p className="text-[11px] font-semibold text-white/90 truncate">
+                          <p className="text-[11px] font-semibold truncate" style={{ color: theme.headingColor }}>
                             {dish.name}
                           </p>
                         </div>
@@ -1106,8 +1144,8 @@ export function PaidScreen({
                                 className="w-4 h-4 transition-colors"
                                 strokeWidth={1.5}
                                 style={{
-                                  color: s <= currentRating ? "#fbbf24" : "rgba(255,255,255,0.20)",
-                                  fill:  s <= currentRating ? "#fbbf24" : "transparent",
+                                  color: s <= currentRating ? theme.textColor : (theme.isLight ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.20)"),
+                                  fill:  s <= currentRating ? theme.textColor : "transparent",
                                 }}
                               />
                             </button>
@@ -1128,11 +1166,11 @@ export function PaidScreen({
                 placeholder="Leave a compliment for the chef or note for the team (optional)…"
                 maxLength={300}
                 rows={2}
-                className="w-full px-3.5 py-2.5 rounded-xl text-[12px] font-poppins outline-none resize-none placeholder:text-white/30"
+                className="w-full px-3.5 py-2.5 rounded-xl text-[12px] font-poppins outline-none resize-none"
                 style={{
-                  background: "rgba(255,255,255,0.05)",
-                  border:     "1px solid rgba(255,255,255,0.09)",
-                  color:      "rgba(255,255,255,0.85)",
+                  background: theme.isLight ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.05)",
+                  border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.09)"}`,
+                  color:      theme.headingColor,
                 }}
               />
             </div>
@@ -1162,14 +1200,14 @@ export function PaidScreen({
             }}
             className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all font-poppins"
             style={{
-              background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
-              boxShadow:  "0 6px 28px rgba(180,83,9,0.40)",
+              background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+              boxShadow:  `0 6px 28px ${theme.glowColor}`,
             }}
           >
             Done · Thank You!
           </button>
         </div>
-        <p className="text-center text-[11px]" style={{ color: "rgba(255,255,255,0.18)" }}>
+        <p className="text-center text-[11px]" style={{ color: theme.mutedColor }}>
           Come back soon — we&apos;ll remember your favourites
         </p>
       </motion.div>

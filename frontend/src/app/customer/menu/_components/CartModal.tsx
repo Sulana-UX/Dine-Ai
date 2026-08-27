@@ -13,6 +13,7 @@ import {
   type OrderItemStatus,
 } from "@/store/useCartStore";
 import { useStoreSettings, type StoreSettings } from "@/hooks/useStoreSettings";
+import { type ThemePalette, getThemePalette } from "@/lib/themePalettes";
 import CheckoutScreen, { WaitingForWaiterScreen, PaidScreen, buildGuestBills, type SplitType, type FeedbackData } from "./CheckoutScreen";
 
 // ── Per-item kitchen status display ───────────────────────────────────────────
@@ -32,10 +33,10 @@ const lkr = (n: number) => `Rs. ${n.toFixed(2)}`;
 
 // ── Express confirmation dialog ───────────────────────────────────────────────
 
-function ExpressDialog({ onAgree, onDecline, expressFee }: { onAgree: () => void; onDecline: () => void; expressFee: number }) {
+function ExpressDialog({ onAgree, onDecline, expressFee, theme }: { onAgree: () => void; onDecline: () => void; expressFee: number; theme: ThemePalette }) {
   return (
     <motion.div
-      className="absolute inset-0 z-10 flex items-end sm:items-center justify-center p-4"
+      className="absolute inset-0 z-10 flex items-end sm:items-center justify-center p-4 font-poppins"
       style={{ background: "rgba(0,0,0,0.70)", backdropFilter: "blur(6px)" }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -45,9 +46,9 @@ function ExpressDialog({ onAgree, onDecline, expressFee }: { onAgree: () => void
       <motion.div
         className="w-full max-w-sm rounded-3xl p-6 flex flex-col gap-5"
         style={{
-          background: "rgba(18,16,12,0.98)",
-          border:     "1px solid rgba(251,191,36,0.25)",
-          boxShadow:  "0 24px 60px rgba(0,0,0,0.80)",
+          background: theme.isLight ? "rgba(255,255,255,0.98)" : (theme.bodyBg === "#0a0806" ? "rgba(18,16,12,0.98)" : theme.bodyBg),
+          border:     `1px solid ${theme.primary}40`,
+          boxShadow:  `0 24px 60px rgba(0,0,0,0.80), 0 0 30px ${theme.glowColor}`,
         }}
         initial={{ y: 40, scale: 0.94, opacity: 0 }}
         animate={{ y: 0,  scale: 1,    opacity: 1 }}
@@ -58,44 +59,47 @@ function ExpressDialog({ onAgree, onDecline, expressFee }: { onAgree: () => void
         <div className="flex items-center gap-3">
           <div
             className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-            style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.28)" }}
+            style={{ background: theme.lightBg, border: `1px solid ${theme.primary}45` }}
           >
-            <Zap className="w-5 h-5 text-amber-400" strokeWidth={2.5} />
+            <Zap className="w-5 h-5" style={{ color: theme.primary }} strokeWidth={2.5} />
           </div>
-          <h3 className="text-[17px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+          <h3 className="text-[17px] font-black" style={{ color: theme.headingColor }}>
             Express Priority
           </h3>
         </div>
 
         {/* Explanation */}
-        <p className="text-[13px] leading-relaxed" style={{ color: "rgba(255,255,255,0.55)" }}>
-          Your order jumps to the <span style={{ color: "rgba(251,191,36,0.90)", fontWeight: 700 }}>top of the kitchen queue</span> — ideal when the restaurant is busy and you&apos;re short on time.
+        <p className="text-[13px] leading-relaxed" style={{ color: theme.subtextColor }}>
+          Your order jumps to the <span style={{ color: theme.textColor, fontWeight: 700 }}>top of the kitchen queue</span> — ideal when the restaurant is busy and you&apos;re short on time.
         </p>
 
         {/* Fee callout */}
         <div
           className="flex items-center justify-between px-4 py-3 rounded-2xl"
-          style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.18)" }}
+          style={{ background: theme.lightBg, border: `1px solid ${theme.primary}30` }}
         >
-          <span className="text-[12px] font-semibold" style={{ color: "rgba(251,191,36,0.70)" }}>
+          <span className="text-[12px] font-semibold" style={{ color: theme.textColor }}>
             Express surcharge
           </span>
-          <span className="text-[15px] font-black text-amber-400">+{lkr(expressFee)}</span>
+          <span className="text-[15px] font-black" style={{ color: theme.textColor }}>+{lkr(expressFee)}</span>
         </div>
 
         {/* Actions */}
         <div className="flex flex-col gap-2.5">
           <button
             onClick={onAgree}
-            className="w-full py-3.5 rounded-2xl text-[14px] font-black text-black active:scale-[0.98] transition-transform"
-            style={{ background: "linear-gradient(135deg, #fbbf24, #d97706)" }}
+            className="w-full py-3.5 rounded-2xl text-[14px] font-black text-white active:scale-[0.98] transition-transform"
+            style={{
+              background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+              boxShadow:  `0 4px 16px ${theme.glowColor}`,
+            }}
           >
             Add Express · +{lkr(expressFee)}
           </button>
           <button
             onClick={onDecline}
             className="w-full py-2.5 text-[13px] font-semibold"
-            style={{ color: "rgba(255,255,255,0.32)" }}
+            style={{ color: theme.mutedColor }}
           >
             No thanks
           </button>
@@ -113,6 +117,7 @@ function CartScreen({
   groupOrderingBy,
   isExpress, onToggleExpress, showExpressDialog, setShowExpressDialog,
   settings,
+  theme,
 }: {
   onClose:              () => void;
   onPlace:              () => void;
@@ -126,6 +131,7 @@ function CartScreen({
   showExpressDialog:    boolean;
   setShowExpressDialog: (v: boolean) => void;
   settings:             StoreSettings;
+  theme:                ThemePalette;
 }) {
   const { entries: storeEntries, incrementItem, decrementItem, removeItem } = useCartStore();
   const [minOrderError, setMinOrderError] = useState("");
@@ -151,7 +157,7 @@ function CartScreen({
   return (
     <motion.div
       key="cart"
-      className="flex flex-col min-h-0"
+      className="flex flex-col min-h-0 font-poppins"
       style={{ height: "100%", flex: "1 1 0" }}
       initial={{ opacity: 0, x: -16 }}
       animate={{ opacity: 1, x: 0 }}
@@ -161,21 +167,21 @@ function CartScreen({
       {/* Header */}
       <div
         className="flex items-center justify-between px-5 pt-5 pb-4 flex-shrink-0"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+        style={{ borderBottom: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}` }}
       >
         <div className="flex items-center gap-3">
           <div
             className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-            style={{ background: "rgba(217,119,6,0.14)", border: "1px solid rgba(217,119,6,0.28)" }}
+            style={{ background: theme.lightBg, border: `1px solid ${theme.primary}40` }}
           >
-            <ShoppingCart className="w-4 h-4 text-amber-500" strokeWidth={2} />
+            <ShoppingCart className="w-4 h-4" style={{ color: theme.primary }} strokeWidth={2} />
           </div>
           <div>
-            <h2 className="text-[15px] font-black leading-none" style={{ color: "rgba(255,255,255,0.95)" }}>
+            <h2 className="text-[15px] font-black leading-none" style={{ color: theme.headingColor }}>
               Your Order
             </h2>
             {qty > 0 && (
-              <p className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.28)" }}>
+              <p className="text-[10px] mt-0.5" style={{ color: theme.mutedColor }}>
                 {qty} item{qty > 1 ? "s" : ""} selected
               </p>
             )}
@@ -184,7 +190,7 @@ function CartScreen({
         <button
           onClick={onClose}
           className="w-8 h-8 rounded-xl flex items-center justify-center active:scale-90 transition-transform"
-          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.40)" }}
+          style={{ background: theme.pillBg, color: theme.mutedColor }}
         >
           <X className="w-4 h-4" strokeWidth={2} />
         </button>
@@ -194,11 +200,11 @@ function CartScreen({
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5 min-h-0">
         {entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
-            <UtensilsCrossed className="w-14 h-14" style={{ color: "rgba(255,255,255,0.07)" }} strokeWidth={1.5} />
-            <p className="text-[14px] font-bold" style={{ color: "rgba(255,255,255,0.25)" }}>
+            <UtensilsCrossed className="w-14 h-14" style={{ color: theme.mutedColor, opacity: 0.4 }} strokeWidth={1.5} />
+            <p className="text-[14px] font-bold" style={{ color: theme.mutedColor }}>
               Your cart is empty
             </p>
-            <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.15)" }}>
+            <p className="text-[12px]" style={{ color: theme.mutedColor, opacity: 0.7 }}>
               Browse the menu and add something delicious
             </p>
           </div>
@@ -220,44 +226,47 @@ function CartScreen({
               <div
                 key={rowKey}
                 className="flex items-center gap-3 p-2.5 rounded-2xl"
-                style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
+                style={{
+                  background: theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)",
+                  border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.05)"}`,
+                }}
               >
                 <div
                   className="rounded-xl overflow-hidden flex-shrink-0"
-                  style={{ width: 52, height: 52, background: "rgba(255,255,255,0.05)" }}
+                  style={{ width: 52, height: 52, background: theme.isLight ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.05)" }}
                 >
                   {item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
-                      <ImageIcon className="w-5 h-5" style={{ color: "rgba(255,255,255,0.15)" }} />
+                      <ImageIcon className="w-5 h-5" style={{ color: theme.mutedColor }} />
                     </div>
                   )}
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-[13px] font-bold truncate" style={{ color: "rgba(255,255,255,0.90)" }}>
+                    <p className="text-[13px] font-bold truncate" style={{ color: theme.headingColor }}>
                       {item.name}
                     </p>
                     {addedBy && (
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
                         style={{
-                          background: "rgba(217,119,6,0.15)",
-                          color:      "rgba(217,119,6,0.85)",
-                          border:     "1px solid rgba(217,119,6,0.20)",
+                          background: theme.lightBg,
+                          color:      theme.textColor,
+                          border:     `1px solid ${theme.primary}30`,
                         }}
                       >
                         {addedBy}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] mt-0.5" style={{ color: "rgba(255,255,255,0.28)" }}>
+                  <p className="text-[11px] mt-0.5" style={{ color: theme.mutedColor }}>
                     {lkr(item.price)} each
                   </p>
-                  <p className="text-[13px] font-black text-amber-400 mt-0.5">
+                  <p className="text-[13px] font-black mt-0.5" style={{ color: theme.textColor }}>
                     {lkr(item.price * q)}
                   </p>
                 </div>
@@ -265,22 +274,22 @@ function CartScreen({
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <div
                     className="flex items-center rounded-xl overflow-hidden"
-                    style={{ background: "rgba(255,255,255,0.07)" }}
+                    style={{ background: theme.pillBg }}
                   >
                     <button
                       onClick={handleDec}
                       className="w-8 h-8 flex items-center justify-center active:scale-75 transition-transform"
-                      style={{ color: "rgba(255,255,255,0.45)" }}
+                      style={{ color: theme.mutedColor }}
                     >
                       <Minus className="w-3 h-3" strokeWidth={2.5} />
                     </button>
-                    <span className="w-6 text-center text-[13px] font-black select-none" style={{ color: "rgba(255,255,255,0.90)" }}>
+                    <span className="w-6 text-center text-[13px] font-black select-none" style={{ color: theme.headingColor }}>
                       {q}
                     </span>
                     <button
                       onClick={handleInc}
                       className="w-8 h-8 flex items-center justify-center active:scale-75 transition-transform"
-                      style={{ color: "rgba(255,255,255,0.45)" }}
+                      style={{ color: theme.mutedColor }}
                     >
                       <Plus className="w-3 h-3" strokeWidth={2.5} />
                     </button>
@@ -288,7 +297,7 @@ function CartScreen({
                   <button
                     onClick={handleRem}
                     className="w-8 h-8 flex items-center justify-center rounded-xl active:scale-90 transition-transform"
-                    style={{ color: "rgba(239,68,68,0.55)" }}
+                    style={{ color: "rgba(239,68,68,0.65)" }}
                   >
                     <X className="w-3.5 h-3.5" strokeWidth={2.5} />
                   </button>
@@ -303,82 +312,82 @@ function CartScreen({
       {entries.length > 0 && (
         <div
           className="px-5 pt-4 pb-5 flex-shrink-0 space-y-4"
-          style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}` }}
         >
           {/* Express toggle */}
           <button
             onClick={() => isExpress ? onToggleExpress(false) : setShowExpressDialog(true)}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all active:scale-[0.98]"
             style={isExpress ? {
-              background: "rgba(251,191,36,0.10)",
-              border:     "1px solid rgba(251,191,36,0.35)",
+              background: theme.lightBg,
+              border:     `1px solid ${theme.primary}50`,
             } : {
-              background: "rgba(255,255,255,0.04)",
-              border:     "1px solid rgba(255,255,255,0.08)",
+              background: theme.pillBg,
+              border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.08)"}`,
             }}
           >
             <Zap
               className="w-4 h-4 flex-shrink-0"
               strokeWidth={2.5}
-              style={{ color: isExpress ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.30)" }}
+              style={{ color: isExpress ? theme.primary : theme.mutedColor }}
             />
             <div className="flex-1 text-left">
-              <p className="text-[12px] font-black" style={{ color: isExpress ? "rgba(251,191,36,0.90)" : "rgba(255,255,255,0.50)" }}>
+              <p className="text-[12px] font-black" style={{ color: isExpress ? theme.textColor : theme.subtextColor }}>
                 Express Priority
               </p>
-              <p className="text-[10px]" style={{ color: isExpress ? "rgba(251,191,36,0.55)" : "rgba(255,255,255,0.22)" }}>
+              <p className="text-[10px]" style={{ color: isExpress ? `${theme.primary}bb` : theme.mutedColor }}>
                 {isExpress ? "Top of the queue · tap to remove" : `Jump the kitchen queue · +${lkr(expressFee)}`}
               </p>
             </div>
             <div
               className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all"
               style={isExpress ? {
-                background:   "rgba(251,191,36,0.90)",
-                borderColor:  "rgba(251,191,36,0.90)",
+                background:   theme.primary,
+                borderColor:  theme.primary,
               } : {
                 background:   "transparent",
-                borderColor:  "rgba(255,255,255,0.20)",
+                borderColor:  theme.isLight ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.20)",
               }}
             >
-              {isExpress && <div className="w-2 h-2 rounded-full bg-black" />}
+              {isExpress && <div className="w-2 h-2 rounded-full bg-white" />}
             </div>
           </button>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+            <div className="flex justify-between text-[12px]" style={{ color: theme.mutedColor }}>
               <span>Subtotal</span><span>{lkr(subtotal)}</span>
             </div>
             {settings.serviceCharge > 0 && (
-              <div className="flex justify-between text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+              <div className="flex justify-between text-[12px]" style={{ color: theme.mutedColor }}>
                 <span>Service Charge ({settings.serviceCharge}%)</span><span>{lkr(serviceCharge)}</span>
               </div>
             )}
             {settings.taxRate > 0 && (
-              <div className="flex justify-between text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+              <div className="flex justify-between text-[12px]" style={{ color: theme.mutedColor }}>
                 <span>Tax / VAT ({settings.taxRate}%)</span><span>{lkr(tax)}</span>
               </div>
             )}
             {isExpress && (
-              <div className="flex justify-between text-[12px]" style={{ color: "rgba(251,191,36,0.75)" }}>
+              <div className="flex justify-between text-[12px]" style={{ color: theme.textColor }}>
                 <span>Express Priority</span><span>+{lkr(expressFee)}</span>
               </div>
             )}
             <div
               className="flex justify-between text-[16px] font-black pt-2.5"
-              style={{ borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.95)" }}
+              style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)"}`, color: theme.headingColor }}
             >
               <span>Total</span>
-              <span className="text-amber-400">{lkr(total)}</span>
+              <span style={{ color: theme.textColor }}>{lkr(total)}</span>
             </div>
           </div>
 
           {groupOrderingBy && (
             <div
               className="flex items-center gap-2.5 px-4 py-3 rounded-2xl"
-              style={{ background: "rgba(217,119,6,0.10)", border: "1px solid rgba(217,119,6,0.25)" }}
+              style={{ background: theme.lightBg, border: `1px solid ${theme.primary}30` }}
             >
-              <Loader2 className="w-4 h-4 text-amber-500 animate-spin flex-shrink-0" strokeWidth={2} />
-              <p className="text-[12px] font-semibold" style={{ color: "rgba(217,119,6,0.85)" }}>
+              <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" style={{ color: theme.primary }} strokeWidth={2} />
+              <p className="text-[12px] font-semibold" style={{ color: theme.textColor }}>
                 {groupOrderingBy} is placing the order…
               </p>
             </div>
@@ -399,13 +408,13 @@ function CartScreen({
             disabled={!!groupOrderingBy}
             className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             style={{
-              background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
-              boxShadow:  groupOrderingBy ? "none" : "0 6px 28px rgba(180,83,9,0.50)",
+              background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+              boxShadow:  groupOrderingBy ? "none" : `0 6px 28px ${theme.glowColor}`,
             }}
           >
             {groupOrderingBy ? `${groupOrderingBy} is placing…` : `Place Order · ${lkr(total)}`}
           </button>
-          <p className="text-center text-[10px]" style={{ color: "rgba(255,255,255,0.18)" }}>
+          <p className="text-center text-[10px]" style={{ color: theme.mutedColor }}>
             Pre-payment model · Your order is live the moment you confirm
           </p>
         </div>
@@ -415,6 +424,7 @@ function CartScreen({
       <AnimatePresence>
         {showExpressDialog && (
           <ExpressDialog
+            theme={theme}
             onAgree={() => { onToggleExpress(true); setShowExpressDialog(false); }}
             onDecline={() => setShowExpressDialog(false)}
             expressFee={expressFee}
@@ -425,11 +435,12 @@ function CartScreen({
   );
 }
 
-function PendingScreen() {
+function PendingScreen({ theme: customTheme }: { theme?: ThemePalette }) {
+  const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
   return (
     <motion.div
       key="pending"
-      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12"
+      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12 font-poppins"
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
@@ -444,7 +455,7 @@ function PendingScreen() {
             style={{
               width:        64 + i * 32,
               height:       64 + i * 32,
-              borderColor:  `rgba(217,119,6,${0.35 - i * 0.10})`,
+              borderColor:  `${theme.primary}${Math.round((0.35 - i * 0.10) * 255).toString(16)}`,
             }}
             animate={{ scale: [1, 1.12, 1], opacity: [0.6, 0.15, 0.6] }}
             transition={{
@@ -457,17 +468,17 @@ function PendingScreen() {
         ))}
         <div
           className="relative z-10 w-16 h-16 rounded-full flex items-center justify-center"
-          style={{ background: "rgba(217,119,6,0.15)", border: "1px solid rgba(217,119,6,0.35)" }}
+          style={{ background: theme.lightBg, border: `1px solid ${theme.primary}35` }}
         >
-          <Loader2 className="w-7 h-7 text-amber-500 animate-spin" strokeWidth={2} />
+          <Loader2 className="w-7 h-7 animate-spin" style={{ color: theme.primary }} strokeWidth={2} />
         </div>
       </div>
 
       <div className="text-center space-y-2">
-        <h3 className="text-[17px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>
+        <h3 className="text-[17px] font-black" style={{ color: theme.headingColor }}>
           Sending your order…
         </h3>
-        <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+        <p className="text-[12px]" style={{ color: theme.mutedColor }}>
           Confirming with the kitchen · Please wait
         </p>
       </div>
@@ -477,7 +488,7 @@ function PendingScreen() {
 
 function ConfirmedScreen({
   onClose, cancelError, onClearCancelError, onCancelItem, onOrderMore, onPlaceNewItems, onCheckout,
-  groupEntries, isAddingToOrder, settings,
+  groupEntries, isAddingToOrder, settings, theme,
 }: {
   onClose:            () => void;
   cancelError:        string | null;
@@ -489,6 +500,7 @@ function ConfirmedScreen({
   groupEntries?:      CartEntry[];
   isAddingToOrder?:   boolean;
   settings:           StoreSettings;
+  theme:              ThemePalette;
 }) {
   const { orderId, estimatedWait, tableNumber, confirmedEntries, orderItems, entries, guestNickname } = useCartStore();
 
@@ -530,7 +542,7 @@ function ConfirmedScreen({
   return (
     <motion.div
       key="confirmed"
-      className="flex flex-col flex-1 min-h-0"
+      className="flex flex-col flex-1 min-h-0 font-poppins"
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
@@ -553,11 +565,11 @@ function ConfirmedScreen({
         </div>
 
         <div className="text-center space-y-1">
-          <h3 className="text-[20px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+          <h3 className="text-[20px] font-black" style={{ color: theme.headingColor }}>
             Order Confirmed!
           </h3>
           {orderId && (
-            <p className="text-[12px] font-semibold" style={{ color: "rgba(217,119,6,0.80)" }}>
+            <p className="text-[12px] font-semibold" style={{ color: theme.textColor }}>
               #{orderId} · Table {tableNumber}
             </p>
           )}
@@ -578,11 +590,11 @@ function ConfirmedScreen({
       {/* All orders — current (live status) + new pending items */}
       <div
         className="flex-1 overflow-y-auto px-5 pb-2 min-h-0"
-        style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
+        style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)"}` }}
       >
         {/* ── Current order (live status badges + cancel) ── */}
         <div className="pt-3 pb-3 space-y-2">
-          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.25)" }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.mutedColor }}>
             {orderId ? `Order #${orderId}` : "Current Order"}
           </p>
           <AnimatePresence initial={false}>
@@ -607,7 +619,7 @@ function ConfirmedScreen({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
                       className="text-[12px] font-medium leading-snug"
-                      style={{ color: isPaid ? "rgba(134,239,172,0.75)" : "rgba(255,255,255,0.65)" }}
+                      style={{ color: isPaid ? "rgba(134,239,172,0.75)" : theme.headingColor }}
                     >
                       {qty}× {item.name}
                     </span>
@@ -615,9 +627,9 @@ function ConfirmedScreen({
                       <span
                         className="flex items-center gap-0.5 text-[9px] font-black px-1.5 py-0.5 rounded-full flex-shrink-0"
                         style={{
-                          background: "rgba(251,191,36,0.15)",
-                          color:      "rgba(251,191,36,0.90)",
-                          border:     "1px solid rgba(251,191,36,0.30)",
+                          background: theme.lightBg,
+                          color:      theme.textColor,
+                          border:     `1px solid ${theme.primary}40`,
                         }}
                       >
                         <Zap className="w-2.5 h-2.5" strokeWidth={2.5} />
@@ -628,9 +640,9 @@ function ConfirmedScreen({
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
                         style={{
-                          background: "rgba(217,119,6,0.15)",
-                          color:      "rgba(217,119,6,0.85)",
-                          border:     "1px solid rgba(217,119,6,0.20)",
+                          background: theme.lightBg,
+                          color:      theme.textColor,
+                          border:     `1px solid ${theme.primary}30`,
                         }}
                       >
                         {addedBy}
@@ -657,7 +669,7 @@ function ConfirmedScreen({
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
                   <span
                     className="text-[12px] font-bold tabular-nums"
-                    style={{ color: isPaid ? "rgba(134,239,172,0.70)" : "rgba(251,191,36,0.80)" }}
+                    style={{ color: isPaid ? "rgba(134,239,172,0.70)" : theme.textColor }}
                   >
                     {lkr(item.price * qty)}
                   </span>
@@ -680,68 +692,68 @@ function ConfirmedScreen({
 
         {/* ── New items pending placement ── */}
         {pendingEntries.length > 0 && (
-          <div className="pt-3 pb-2 space-y-2" style={{ borderTop: "1px solid rgba(217,119,6,0.20)" }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(217,119,6,0.70)" }}>
+          <div className="pt-3 pb-2 space-y-2" style={{ borderTop: `1px solid ${theme.primary}30` }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.textColor }}>
               New items to add
             </p>
             {pendingEntries.map(({ item, qty, addedBy }, idx) => (
               <div key={`${item.id}-${addedBy ?? idx}`} className="flex items-center gap-2">
-                <span className="flex-1 text-[12px] font-medium" style={{ color: "rgba(255,255,255,0.70)" }}>
+                <span className="flex-1 text-[12px] font-medium" style={{ color: theme.subtextColor }}>
                   {qty}× {item.name}
                 </span>
                 {addedBy && (
                   <span
                     className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
                     style={{
-                      background: "rgba(217,119,6,0.15)",
-                      color:      "rgba(217,119,6,0.85)",
-                      border:     "1px solid rgba(217,119,6,0.20)",
+                      background: theme.lightBg,
+                      color:      theme.textColor,
+                      border:     `1px solid ${theme.primary}30`,
                     }}
                   >
                     {addedBy}
                   </span>
                 )}
-                <span className="text-[12px] font-bold text-amber-400/80 tabular-nums flex-shrink-0">{lkr(item.price * qty)}</span>
+                <span className="text-[12px] font-bold tabular-nums flex-shrink-0" style={{ color: theme.textColor }}>{lkr(item.price * qty)}</span>
               </div>
             ))}
-            <div className="flex justify-between pt-1" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
-              <span className="text-[11px]" style={{ color: "rgba(217,119,6,0.60)" }}>New order total (incl. tax)</span>
-              <span className="text-[11px] font-bold text-amber-400">{lkr(newTotal)}</span>
+            <div className="flex justify-between pt-1" style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}` }}>
+              <span className="text-[11px]" style={{ color: theme.mutedColor }}>New order total (incl. tax)</span>
+              <span className="text-[11px] font-bold" style={{ color: theme.textColor }}>{lkr(newTotal)}</span>
             </div>
           </div>
         )}
 
         {/* ── Grand total / remaining ── */}
-        <div className="py-3 mt-2 space-y-1.5" style={{ borderTop: "2px solid rgba(217,119,6,0.30)" }}>
+        <div className="py-3 mt-2 space-y-1.5" style={{ borderTop: `2px solid ${theme.primary}40` }}>
           {hasPaidItems ? (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.40)" }}>Total Bill</span>
-                <span className="text-[12px]" style={{ color: "rgba(255,255,255,0.40)" }}>{lkr(grandTotal)}</span>
+                <span className="text-[12px]" style={{ color: theme.mutedColor }}>Total Bill</span>
+                <span className="text-[12px]" style={{ color: theme.mutedColor }}>{lkr(grandTotal)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[12px] font-semibold" style={{ color: "rgba(134,239,172,0.80)" }}>Paid</span>
                 <span className="text-[12px] font-semibold" style={{ color: "rgba(134,239,172,0.80)" }}>−{lkr(paidTotal)}</span>
               </div>
-              <div className="flex items-center justify-between pt-1" style={{ borderTop: "1px solid rgba(217,119,6,0.20)" }}>
+              <div className="flex items-center justify-between pt-1" style={{ borderTop: `1px solid ${theme.primary}30` }}>
                 <div>
-                  <span className="text-[14px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>Remaining</span>
-                  <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                  <span className="text-[14px] font-black" style={{ color: theme.headingColor }}>Remaining</span>
+                  <p className="text-[10px]" style={{ color: theme.mutedColor }}>
                     incl. {settings.taxRate}% tax{settings.serviceCharge > 0 ? ` + ${settings.serviceCharge}% service` : ""}
                   </p>
                 </div>
-                <span className="text-[18px] font-black text-amber-400">{lkr(remainingTotal)}</span>
+                <span className="text-[18px] font-black" style={{ color: theme.textColor }}>{lkr(remainingTotal)}</span>
               </div>
             </>
           ) : (
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[14px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>Total Bill</span>
-                <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.22)" }}>
+                <span className="text-[14px] font-black" style={{ color: theme.headingColor }}>Total Bill</span>
+                <p className="text-[10px]" style={{ color: theme.mutedColor }}>
                   all orders · incl. {settings.taxRate}% tax{settings.serviceCharge > 0 ? ` + ${settings.serviceCharge}% service` : ""}
                 </p>
               </div>
-              <span className="text-[18px] font-black text-amber-400">{lkr(grandTotal)}</span>
+              <span className="text-[18px] font-black" style={{ color: theme.textColor }}>{lkr(grandTotal)}</span>
             </div>
           )}
         </div>
@@ -781,8 +793,8 @@ function ConfirmedScreen({
             disabled={!!isAddingToOrder}
             className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
             style={{
-              background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
-              boxShadow:  isAddingToOrder ? "none" : "0 6px 28px rgba(180,83,9,0.50)",
+              background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+              boxShadow:  isAddingToOrder ? "none" : `0 6px 28px ${theme.glowColor}`,
             }}
           >
             {isAddingToOrder ? "Adding to order…" : `Add to Order · ${lkr(newTotal)}`}
@@ -792,10 +804,10 @@ function ConfirmedScreen({
             {!allServed && pendingEntries.length === 0 && (
               <div
                 className="flex items-center gap-2.5 px-4 py-3 rounded-2xl"
-                style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.22)" }}
+                style={{ background: theme.lightBg, border: `1px solid ${theme.primary}30` }}
               >
-                <UtensilsCrossed className="w-4 h-4 text-amber-500/70 flex-shrink-0" strokeWidth={2} />
-                <p className="text-[12px] font-semibold" style={{ color: "rgba(217,119,6,0.80)" }}>
+                <UtensilsCrossed className="w-4 h-4 flex-shrink-0" style={{ color: theme.primary }} strokeWidth={2} />
+                <p className="text-[12px] font-semibold" style={{ color: theme.textColor }}>
                   {servedCount} of {activeOrderItems.length} item{activeOrderItems.length !== 1 ? "s" : ""} served · Checkout unlocks when all are served
                 </p>
               </div>
@@ -805,8 +817,8 @@ function ConfirmedScreen({
               disabled={!allServed}
               className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               style={{
-                background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
-                boxShadow:  allServed ? "0 6px 28px rgba(180,83,9,0.50)" : "none",
+                background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+                boxShadow:  allServed ? `0 6px 28px ${theme.glowColor}` : "none",
               }}
             >
               Checkout · {lkr(hasPaidItems ? remainingTotal : grandTotal)}
@@ -814,7 +826,11 @@ function ConfirmedScreen({
             <button
               onClick={onOrderMore}
               className="w-full py-3 rounded-2xl text-[13px] font-semibold active:scale-[0.98] transition-all"
-              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.45)" }}
+              style={{
+                background: theme.pillBg,
+                border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)"}`,
+                color:      theme.headingColor,
+              }}
             >
               Add More Items
             </button>
@@ -823,7 +839,7 @@ function ConfirmedScreen({
         <button
           onClick={onClose}
           className="w-full py-2 text-[12px] font-semibold"
-          style={{ color: "rgba(255,255,255,0.28)" }}
+          style={{ color: theme.mutedColor }}
         >
           Continue Browsing
         </button>
@@ -832,7 +848,7 @@ function ConfirmedScreen({
   );
 }
 
-function CancelledScreen({ onClose, selfCancelled }: { onClose: () => void; selfCancelled?: boolean }) {
+function CancelledScreen({ onClose, selfCancelled, theme }: { onClose: () => void; selfCancelled?: boolean; theme: ThemePalette }) {
   const { resetOrder } = useCartStore();
 
   function handleNewOrder() {
@@ -843,7 +859,7 @@ function CancelledScreen({ onClose, selfCancelled }: { onClose: () => void; self
   return (
     <motion.div
       key="cancelled"
-      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12"
+      className="flex flex-col items-center justify-center flex-1 gap-6 px-8 py-12 font-poppins"
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0 }}
@@ -864,10 +880,10 @@ function CancelledScreen({ onClose, selfCancelled }: { onClose: () => void; self
       </div>
 
       <div className="text-center space-y-2">
-        <h3 className="text-[18px] font-black" style={{ color: "rgba(255,255,255,0.92)" }}>
+        <h3 className="text-[18px] font-black" style={{ color: theme.headingColor }}>
           Order Cancelled
         </h3>
-        <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.32)" }}>
+        <p className="text-[12px]" style={{ color: theme.mutedColor }}>
           {selfCancelled
             ? "All items have been cancelled. Ready to start fresh?"
             : "Your cancellation was approved by the manager"}
@@ -879,8 +895,8 @@ function CancelledScreen({ onClose, selfCancelled }: { onClose: () => void; self
           onClick={handleNewOrder}
           className="w-full py-3.5 rounded-2xl text-[14px] font-black text-white active:scale-[0.98] transition-all"
           style={{
-            background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
-            boxShadow:  "0 6px 28px rgba(180,83,9,0.40)",
+            background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+            boxShadow:  `0 6px 28px ${theme.glowColor}`,
           }}
         >
           Place a New Order
@@ -888,7 +904,7 @@ function CancelledScreen({ onClose, selfCancelled }: { onClose: () => void; self
         <button
           onClick={onClose}
           className="w-full py-2 text-[12px] font-semibold"
-          style={{ color: "rgba(255,255,255,0.30)" }}
+          style={{ color: theme.mutedColor }}
         >
           Close
         </button>
@@ -899,11 +915,11 @@ function CancelledScreen({ onClose, selfCancelled }: { onClose: () => void; self
 
 // ── SessionEndedScreen ────────────────────────────────────────────────────────
 
-function SessionEndedScreen({ onClose }: { onClose: () => void }) {
+function SessionEndedScreen({ onClose, theme }: { onClose: () => void; theme: ThemePalette }) {
   return (
     <motion.div
       key="session-ended"
-      className="flex flex-col items-center justify-center flex-1 gap-7 px-8 py-12"
+      className="flex flex-col items-center justify-center flex-1 gap-7 px-8 py-12 font-poppins"
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
@@ -913,16 +929,16 @@ function SessionEndedScreen({ onClose }: { onClose: () => void }) {
       <div className="relative flex items-center justify-center">
         <div
           className="absolute w-36 h-36 rounded-3xl"
-          style={{ background: "radial-gradient(circle, rgba(251,191,36,0.10) 0%, transparent 70%)" }}
+          style={{ background: `radial-gradient(circle, ${theme.glowColor} 0%, transparent 70%)` }}
         />
         <div
           className="relative w-24 h-24 rounded-3xl flex items-center justify-center"
-          style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.22)" }}
+          style={{ background: theme.lightBg, border: `1px solid ${theme.primary}35` }}
         >
-          <QrCode className="w-12 h-12" style={{ color: "rgba(251,191,36,0.55)" }} strokeWidth={1.5} />
+          <QrCode className="w-12 h-12" style={{ color: theme.primary }} strokeWidth={1.5} />
           <motion.div
             className="absolute left-2 right-2"
-            style={{ height: 2, background: "linear-gradient(90deg, transparent, rgba(251,191,36,0.90), transparent)" }}
+            style={{ height: 2, background: `linear-gradient(90deg, transparent, ${theme.primary}, transparent)` }}
             animate={{ top: ["20%", "80%", "20%"] }}
             transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity }}
           />
@@ -932,15 +948,15 @@ function SessionEndedScreen({ onClose }: { onClose: () => void }) {
       <div className="text-center space-y-2.5">
         <div
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full mb-2"
-          style={{ background: "rgba(251,191,36,0.10)", border: "1px solid rgba(251,191,36,0.22)" }}
+          style={{ background: theme.lightBg, border: `1px solid ${theme.primary}35` }}
         >
-          <ScanLine className="w-3 h-3 text-amber-400" strokeWidth={2} />
-          <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">Session Ended</span>
+          <ScanLine className="w-3 h-3" style={{ color: theme.primary }} strokeWidth={2} />
+          <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: theme.textColor }}>Session Ended</span>
         </div>
-        <h3 className="text-[20px] font-black" style={{ color: "rgba(255,255,255,0.95)" }}>
+        <h3 className="text-[20px] font-black" style={{ color: theme.headingColor }}>
           Want to order again?
         </h3>
-        <p className="text-[13px] leading-relaxed" style={{ color: "rgba(255,255,255,0.38)" }}>
+        <p className="text-[13px] leading-relaxed" style={{ color: theme.subtextColor }}>
           Scan the QR code on your table<br />to start a new session.
         </p>
       </div>
@@ -949,8 +965,8 @@ function SessionEndedScreen({ onClose }: { onClose: () => void }) {
         onClick={onClose}
         className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all"
         style={{
-          background: "linear-gradient(135deg, #92400e, #b45309, #d97706)",
-          boxShadow:  "0 6px 28px rgba(180,83,9,0.40)",
+          background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+          boxShadow:  `0 6px 28px ${theme.glowColor}`,
         }}
       >
         Close
@@ -962,10 +978,11 @@ function SessionEndedScreen({ onClose }: { onClose: () => void }) {
 // ── CartModal ─────────────────────────────────────────────────────────────────
 
 interface CartModalProps {
-  open:    boolean;
-  origin:  string;
-  socket:  Socket | null;
-  onClose: () => void;
+  theme?:                 ThemePalette;
+  open:                   boolean;
+  origin:                 string;
+  socket:                 Socket | null;
+  onClose:                () => void;
   // Group order
   groupEntries?:          CartEntry[];
   groupMemberCount?:      number;
@@ -990,12 +1007,14 @@ interface CartModalProps {
 }
 
 export default function CartModal({
+  theme: customTheme,
   open, origin, socket, onClose,
   groupEntries, groupMemberCount,
   onGroupInc, onGroupDec, onGroupRemove, onGroupCartClear, onGroupOrderConfirmed,
   onGroupItemsAdded, onGroupItemCancelled, onBeforePlaceOrder, groupOrderingBy, onSessionEnd,
   onTablePaidByOther, autoDownloadReceipt, onAutoDownloadHandled,
 }: CartModalProps) {
+  const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
   const {
     orderStatus, orderId, guestToken, guestNickname, entries, tableNumber,
     confirmedEntries, orderItems, placeOrder, confirmOrder,
@@ -1288,7 +1307,7 @@ export default function CartModal({
 
           {/* Modal — bottom sheet on mobile, centered dialog on desktop */}
           <motion.div
-            className="fixed z-50 flex flex-col overflow-hidden"
+            className="fixed z-50 flex flex-col overflow-hidden font-poppins"
             style={isMobile ? {
               bottom:       0,
               left:         0,
@@ -1296,12 +1315,12 @@ export default function CartModal({
               width:        "100%",
               height:       "92dvh",
               borderRadius: "24px 24px 0 0",
-              background:   "rgba(11,10,8,0.97)",
-              borderTop:    "1px solid rgba(255,255,255,0.09)",
-              borderLeft:   "1px solid rgba(255,255,255,0.09)",
-              borderRight:  "1px solid rgba(255,255,255,0.09)",
+              background:   theme.isLight ? "rgba(255,255,255,0.98)" : (theme.bodyBg === "#0a0806" ? "rgba(11,10,8,0.97)" : theme.bodyBg),
+              borderTop:    `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.09)"}`,
+              borderLeft:   `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.09)"}`,
+              borderRight:  `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.09)"}`,
               borderBottom: "none",
-              boxShadow:    "0 -24px 80px rgba(0,0,0,0.70)",
+              boxShadow:    `0 -24px 80px rgba(0,0,0,0.70), 0 0 40px ${theme.glowColor}`,
             } : {
               top:             "50%",
               left:            "50%",
@@ -1312,9 +1331,9 @@ export default function CartModal({
               maxHeight:       "min(84dvh, calc(100dvh - 48px))",
               borderRadius:    "24px",
               transformOrigin: origin,
-              background:      "rgba(11,10,8,0.97)",
-              border:          "1px solid rgba(255,255,255,0.09)",
-              boxShadow:       "0 40px 100px rgba(0,0,0,0.80), 0 0 0 0.5px rgba(255,255,255,0.04) inset",
+              background:      theme.isLight ? "rgba(255,255,255,0.98)" : (theme.bodyBg === "#0a0806" ? "rgba(11,10,8,0.97)" : theme.bodyBg),
+              border:          `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.09)"}`,
+              boxShadow:       `0 40px 100px rgba(0,0,0,0.80), 0 0 50px ${theme.glowColor}`,
             }}
             initial={isMobile ? { y: "100%" }  : { scale: 0.1, opacity: 0 }}
             animate={isMobile ? { y: 0 }        : { scale: 1,   opacity: 1 }}
@@ -1324,12 +1343,12 @@ export default function CartModal({
               : { type: "spring", stiffness: 300, damping: 25 }
             }
           >
-            {/* Gold gradient top rule */}
+            {/* Dynamic theme top rule */}
             <div
               className="absolute top-0 inset-x-0 h-px pointer-events-none z-10"
               style={{
                 background:
-                  "linear-gradient(90deg, transparent 0%, rgba(217,119,6,0.35) 20%, rgba(251,191,36,0.65) 50%, rgba(217,119,6,0.35) 80%, transparent 100%)",
+                  `linear-gradient(90deg, transparent 0%, ${theme.primary}40 20%, ${theme.accent} 50%, ${theme.primary}40 80%, transparent 100%)`,
               }}
             />
 
@@ -1337,7 +1356,7 @@ export default function CartModal({
             {isMobile && (
               <div
                 className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full pointer-events-none z-10"
-                style={{ background: "rgba(255,255,255,0.20)" }}
+                style={{ background: theme.isLight ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.20)" }}
               />
             )}
 
@@ -1358,10 +1377,11 @@ export default function CartModal({
                   showExpressDialog={showExpressDialog}
                   setShowExpressDialog={setShowExpressDialog}
                   settings={settings}
+                  theme={theme}
                 />
               )}
               {orderStatus === "pending_confirmation" && (
-                <PendingScreen key="pending" />
+                <PendingScreen key="pending" theme={theme} />
               )}
               {orderStatus === "confirmed" && (
                 <ConfirmedScreen
@@ -1376,11 +1396,13 @@ export default function CartModal({
                   groupEntries={groupEntries}
                   isAddingToOrder={isAddingToOrder}
                   settings={settings}
+                  theme={theme}
                 />
               )}
               {orderStatus === "checkout" && orderId && (
                 <CheckoutScreen
                   key="checkout"
+                  theme={theme}
                   onBack={() => setOrderStatus("confirmed")}
                   onCounterRequested={(paymentId) => {
                     setCounterPaymentId(paymentId);
@@ -1405,13 +1427,14 @@ export default function CartModal({
                 counterPaymentId !== null ? (
                   <WaitingForWaiterScreen
                     key="waiting"
+                    theme={theme}
                     onCancel={() => {
                       setCounterPaymentId(null);
                       setOrderStatus("checkout");
                     }}
                   />
                 ) : (
-                  <PendingScreen key="payment-processing" />
+                  <PendingScreen key="payment-processing" theme={theme} />
                 )
               )}
               {orderStatus === "paid" && orderId && !sessionEnded && (() => {
@@ -1424,6 +1447,7 @@ export default function CartModal({
                 return (
                   <PaidScreen
                     key="paid"
+                    theme={theme}
                     orderId={orderId}
                     tableNumber={tableNumber}
                     confirmedEntries={confirmedEntries}
@@ -1442,12 +1466,14 @@ export default function CartModal({
               {sessionEnded && (
                 <SessionEndedScreen
                   key="session-ended"
+                  theme={theme}
                   onClose={handleSessionEndClose}
                 />
               )}
               {(orderStatus === "cancelled" || orderStatus === "self_cancelled") && (
                 <CancelledScreen
                   key="cancelled"
+                  theme={theme}
                   onClose={handleClose}
                   selfCancelled={orderStatus === "self_cancelled"}
                 />

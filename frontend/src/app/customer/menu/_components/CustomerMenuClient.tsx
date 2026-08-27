@@ -1640,6 +1640,7 @@ export default function CustomerMenuClient() {
 
       {/* ── Cart modal ────────────────────────────────────────────────────── */}
       <CartModal
+        theme={theme}
         open={cartOpen}
         origin={cartOrigin}
         socket={menuSocket}
