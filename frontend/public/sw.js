@@ -1,4 +1,4 @@
-const CACHE_NAME = "dineai-staff-shell-v2";
+const CACHE_NAME = "dineai-staff-shell-v3";
 const SHELL_URLS = [
   "/login",
   "/staff-manifest.webmanifest",
@@ -31,12 +31,26 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
 
-  // Never intercept API calls or Socket.io polling — always hit the network.
-  if (
-    request.method !== "GET" ||
-    request.url.includes("/api/") ||
-    request.url.includes("/socket.io/")
-  ) {
+  // Never intercept non-GET requests
+  if (request.method !== "GET") {
+    return;
+  }
+
+  // Parse URL safely
+  try {
+    const url = new URL(request.url);
+
+    // NEVER intercept API calls, Socket.io requests, or cross-origin requests
+    if (
+      url.pathname.startsWith("/api/") ||
+      url.pathname.startsWith("/socket.io") ||
+      url.search.includes("EIO=") ||
+      url.search.includes("transport=") ||
+      url.origin !== self.location.origin
+    ) {
+      return;
+    }
+  } catch {
     return;
   }
 

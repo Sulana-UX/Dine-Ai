@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
         source: "/api/v1/:path*",
         destination: `${BACKEND_URL}/api/v1/:path*`,
       },
+      {
+        source: "/socket.io/:path*",
+        destination: `${BACKEND_URL}/socket.io/:path*`,
+      },
     ];
   },
 };
