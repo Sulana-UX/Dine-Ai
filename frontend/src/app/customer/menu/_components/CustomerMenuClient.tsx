@@ -448,8 +448,9 @@ function RecoCarousel({
             >
               {/* Card */}
               <div
-                className="relative w-full overflow-hidden flex flex-col rounded-2xl transition-all duration-300 border border-white/[0.08] hover:shadow-[0_8px_24px_rgba(0,0,0,0.60)] bg-gradient-to-b from-[#16120e] to-[#0a0806]"
+                className="relative w-full overflow-hidden flex flex-col rounded-2xl transition-all duration-300 border border-white/[0.08] hover:shadow-[0_8px_24px_rgba(0,0,0,0.60)]"
                 style={{
+                  background:  inCartReco ? currentTheme.cardBgActive : currentTheme.cardBg,
                   borderColor: inCartReco ? `${currentTheme.primary}80` : undefined,
                   boxShadow:   inCartReco ? `0 8px 24px ${currentTheme.glowColor}` : undefined,
                 }}
@@ -708,8 +709,9 @@ function MenuItemCard({
     >
       {/* Card Container */}
       <div
-        className="relative w-full overflow-hidden flex flex-col h-full rounded-[22px] transition-all duration-300 border border-white/[0.08] hover:shadow-[0_12px_32px_rgba(0,0,0,0.65)] bg-gradient-to-b from-[#16120e]/95 to-[#0a0806]/98 hover:-translate-y-1"
+        className="relative w-full overflow-hidden flex flex-col h-full rounded-[22px] transition-all duration-300 border border-white/[0.08] hover:shadow-[0_12px_32px_rgba(0,0,0,0.65)] hover:-translate-y-1"
         style={{
+          background:  inCart ? currentTheme.cardBgActive : currentTheme.cardBg,
           borderColor: inCart ? `${currentTheme.primary}80` : undefined,
           boxShadow:   inCart ? `0 10px 30px ${currentTheme.glowColor}` : undefined,
         }}
@@ -1292,12 +1294,28 @@ export default function CustomerMenuClient() {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <motion.div
-      className="min-h-screen pb-16 font-poppins"
-      style={{ backgroundColor: "#0a0908" }}
+      className="min-h-screen pb-16 font-poppins relative overflow-x-hidden transition-colors duration-700"
+      style={{ backgroundColor: theme.bodyBg }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
     >
+      {/* Dynamic ambient top spotlight matching theme */}
+      <div
+        className="fixed inset-x-0 top-0 h-[520px] pointer-events-none z-0 transition-all duration-700"
+        style={{
+          background: theme.ambientTop,
+        }}
+      />
+
+      {/* Dynamic ambient middle/side auras matching theme */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 transition-all duration-700"
+        style={{
+          background: theme.ambientMid,
+        }}
+      />
+
       {/* Subtle grain texture */}
       <div
         className="fixed inset-0 pointer-events-none z-0"
@@ -1308,12 +1326,12 @@ export default function CustomerMenuClient() {
       />
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-30 overflow-hidden">
-        {/* Dark glass backdrop */}
+      <header className="sticky top-0 z-30 overflow-hidden transition-colors duration-500">
+        {/* Dark glass backdrop with theme tint */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 transition-colors duration-500"
           style={{
-            background:           "rgba(7,6,5,0.95)",
+            background:           theme.headerBg,
             backdropFilter:       "blur(28px)",
             WebkitBackdropFilter: "blur(28px)",
           }}
@@ -1321,10 +1339,10 @@ export default function CustomerMenuClient() {
 
         {/* Ambient top glow */}
         <div
-          className="absolute inset-x-0 top-0 h-24 pointer-events-none"
+          className="absolute inset-x-0 top-0 h-24 pointer-events-none transition-all duration-500"
           style={{
             background:
-              "radial-gradient(ellipse 70% 100% at 50% -10%, rgba(180,110,0,0.14) 0%, transparent 100%)",
+              `radial-gradient(ellipse 70% 100% at 50% -10%, ${theme.primary}25 0%, transparent 100%)`,
           }}
         />
 
@@ -1332,17 +1350,16 @@ export default function CustomerMenuClient() {
 
           {/* Brand */}
           <div className="flex items-center gap-3">
-            {/* Logo with gold gradient ring */}
+            {/* Logo with theme gradient ring */}
             <div
-              className="flex-shrink-0 rounded-full p-[1.5px]"
+              className="flex-shrink-0 rounded-full p-[1.5px] transition-all duration-500"
               style={{
-                background:
-                  "linear-gradient(135deg, rgba(217,119,6,0.80), rgba(251,191,36,0.50), rgba(180,83,9,0.30))",
+                background: theme.logoRing,
               }}
             >
               <div
-                className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center"
-                style={{ background: "#0a0908" }}
+                className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center transition-colors duration-500"
+                style={{ background: theme.bodyBg }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -1368,11 +1385,9 @@ export default function CustomerMenuClient() {
                   Aura
                 </span>
                 <span
-                  className="font-bold uppercase"
+                  className="font-bold uppercase tracking-[0.24em] text-[7px]"
                   style={{
-                    fontSize:      "7px",
-                    letterSpacing: "0.24em",
-                    color:         "rgba(217,119,6,0.65)",
+                    color: theme.textColor,
                   }}
                 >
                   Luxury Dining
@@ -1384,8 +1399,8 @@ export default function CustomerMenuClient() {
                 <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.28)", fontWeight: 500 }}>
                   Table {session.tableNumber}
                 </span>
-                <span style={{ fontSize: "7px", color: "rgba(217,119,6,0.45)" }}>◆</span>
-                <span style={{ fontSize: "10px", color: "rgba(217,119,6,0.85)", fontWeight: 600 }}>
+                <span style={{ fontSize: "7px", color: `${theme.primary}80` }}>◆</span>
+                <span style={{ fontSize: "10px", color: theme.textColor, fontWeight: 600 }}>
                   {session.nickname}
                 </span>
               </div>
@@ -1509,12 +1524,12 @@ export default function CustomerMenuClient() {
 
         {/* ── Category Tabs ──────────────────────────────────────────────── */}
         <div
-          className="sticky top-[81px] z-20 py-2.5 px-4"
+          className="sticky top-[81px] z-20 py-2.5 px-4 transition-colors duration-500"
           style={{
-            background:           "rgba(8,7,5,0.97)",
+            background:           theme.stickyBarBg,
             backdropFilter:       "blur(16px)",
             WebkitBackdropFilter: "blur(16px)",
-            borderBottom:         "1px solid rgba(255,255,255,0.04)",
+            borderBottom:         `1px solid ${theme.primary}18`,
           }}
         >
           <div
@@ -1753,7 +1768,7 @@ export default function CustomerMenuClient() {
         style={{
           background: callCooldown
             ? "linear-gradient(135deg, rgba(6,78,59,0.95), rgba(4,120,87,0.95))"
-            : "linear-gradient(135deg, rgba(30,22,14,0.96), rgba(16,12,8,0.98))",
+            : theme.cardBgActive,
           border: callCooldown
             ? "1px solid rgba(52,211,153,0.50)"
             : `1px solid ${theme.primary}66`,
