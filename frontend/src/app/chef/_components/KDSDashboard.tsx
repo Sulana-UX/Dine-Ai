@@ -340,10 +340,7 @@ export default function KDSDashboard() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div
-      className="h-screen flex flex-col overflow-hidden bg-[#f1f5f9] select-none"
-      style={{ fontFamily: "-apple-system, 'SF Pro Display', 'Inter', system-ui, sans-serif" }}
-    >
+    <div className="h-screen flex flex-col overflow-hidden bg-[#f1f5f9] select-none font-poppins">
 
       {/* ── Fixed top header ──────────────────────────────────────────────── */}
       <KDSHeader

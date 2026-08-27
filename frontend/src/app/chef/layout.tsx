@@ -15,7 +15,7 @@ export default function ChefLayout({ children }: { children: React.ReactNode }) 
     <ThemeProvider>
       <StaffPwaRegister />
       <SuspensionGuard />
-      <div className="h-screen overflow-hidden">{children}</div>
+      <div className="h-screen overflow-hidden font-poppins antialiased">{children}</div>
     </ThemeProvider>
   );
 }

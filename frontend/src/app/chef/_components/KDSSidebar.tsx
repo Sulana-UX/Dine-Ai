@@ -129,13 +129,12 @@ export default function KDSSidebar({
             initial={{ x: "-100%", opacity: 0.96 }}
             animate={{ x: 0, opacity: 1, transition: SLIDE_IN }}
             exit={{   x: "-100%", opacity: 0.96, transition: SLIDE_OUT }}
-            className="fixed top-0 left-0 bottom-0 z-50 w-[280px] flex flex-col"
+            className="fixed top-0 left-0 bottom-0 z-50 w-[280px] flex flex-col font-poppins"
             style={{
-              borderRadius:  "0 28px 28px 0",
-              background:    "#ffffff",
-              boxShadow:     "6px 0 40px rgba(0,0,0,0.16), 0 0 0 0.5px rgba(0,0,0,0.05)",
-              fontFamily:    "-apple-system, 'SF Pro Display', 'Inter', system-ui, sans-serif",
-              overflow:      "hidden",
+              borderRadius: "0 28px 28px 0",
+              background: "#ffffff",
+              boxShadow: "6px 0 40px rgba(0,0,0,0.16), 0 0 0 0.5px rgba(0,0,0,0.05)",
+              overflow: "hidden",
             }}
           >
             {/* Stagger wrapper — children animate in after panel arrives */}
