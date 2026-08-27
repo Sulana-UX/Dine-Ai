@@ -181,10 +181,7 @@ export default function WaiterDashboard() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div
-      className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 transition-colors duration-300"
-      style={{ fontFamily: "-apple-system,'SF Pro Display','Inter',system-ui,sans-serif" }}
-    >
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 transition-colors duration-300 font-poppins">
       {/* ── Sticky header ───────────────────────────────────────────────── */}
       <header
         className="sticky top-0 z-20 flex items-center justify-between gap-4 px-5 py-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-100/80 dark:border-slate-800/80 relative"

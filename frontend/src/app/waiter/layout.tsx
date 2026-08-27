@@ -15,7 +15,9 @@ export default function WaiterLayout({ children }: { children: React.ReactNode }
     <ThemeProvider>
       <StaffPwaRegister />
       <SuspensionGuard />
-      {children}
+      <div className="font-poppins antialiased min-h-screen">
+        {children}
+      </div>
     </ThemeProvider>
   );
 }

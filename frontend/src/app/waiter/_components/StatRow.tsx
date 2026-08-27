@@ -43,13 +43,10 @@ export function StatRow({ stats }: { stats: Record<string, number> }) {
           <div className={`relative w-8 h-8 rounded-xl flex items-center justify-center ${iconBg} ${iconFg} ${glow} ${pulse && value > 0 ? "animate-pulse" : ""}`}>
             <Icon className="w-4 h-4" strokeWidth={2.25} />
           </div>
-          <span
-            className="text-[1.35rem] font-bold tabular-nums leading-none text-slate-800 dark:text-slate-100"
-            style={{ fontFamily: "var(--font-cormorant),'Cormorant Garamond',Georgia,serif" }}
-          >
+          <span className="text-[1.3rem] font-extrabold tabular-nums leading-none text-slate-800 dark:text-slate-100 tracking-tight">
             {value}
           </span>
-          <span className="text-[8.5px] font-bold tracking-[0.14em] uppercase text-slate-400 dark:text-slate-500">
+          <span className="text-[9px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
             {label}
           </span>
         </div>
