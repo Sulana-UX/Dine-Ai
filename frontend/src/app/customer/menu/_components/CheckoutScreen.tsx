@@ -744,17 +744,73 @@ export function PaidScreen({
     const el = document.getElementById("dineai-print-bill");
     if (!el || downloading) return;
     setDownloading(true);
-    el.style.cssText = "display:flex;flex-direction:column;position:fixed;top:-9999px;left:0;";
+
+    // Make element temporarily accessible to DOM rendering engine
+    el.style.cssText = "display: block !important; position: fixed !important; left: 0 !important; top: 0 !important; z-index: -9999 !important; opacity: 1 !important; visibility: visible !important; width: 480px !important; pointer-events: none !important;";
+
     try {
+      // Allow browser reflow to compute layout & typography
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
       const { default: html2canvas } = await import("html2canvas");
-      const canvas = await html2canvas(el, { scale: 3, useCORS: true, backgroundColor: "#ffffff", logging: false });
-      const a = document.createElement("a");
-      a.href = canvas.toDataURL("image/png");
-      a.download = `receipt-order-${orderId}.png`;
-      a.click();
+      const canvas = await html2canvas(el, {
+        scale: 3,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: 480,
+      });
+
+      const fileName = `receipt-order-${orderId || "aura"}.png`;
+
+      if (canvas.toBlob) {
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            triggerDataUrlDownload(canvas, fileName);
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.style.display = "none";
+          link.href = url;
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          setTimeout(() => {
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+          }, 1000);
+        }, "image/png");
+      } else {
+        triggerDataUrlDownload(canvas, fileName);
+      }
+    } catch (err) {
+      console.error("Receipt canvas download failed, printing instead:", err);
+      window.print();
     } finally {
-      el.style.cssText = "display:none;";
+      el.style.cssText = "display: none !important;";
       setDownloading(false);
+    }
+  }
+
+  function triggerDataUrlDownload(canvas: HTMLCanvasElement, fileName: string) {
+    try {
+      const dataUrl = canvas.toDataURL("image/png");
+      const link = document.createElement("a");
+      link.style.display = "none";
+      link.href = dataUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => {
+        document.body.removeChild(link);
+      }, 1000);
+    } catch (e) {
+      console.error("DataURL download failed:", e);
+      window.print();
     }
   }
 
@@ -859,6 +915,7 @@ export function PaidScreen({
                     <img
                       src="/aura-logo.png"
                       alt="Aura"
+                      crossOrigin="anonymous"
                       style={{
                         width: "36px",
                         height: "36px",
