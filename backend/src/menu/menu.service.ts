@@ -33,9 +33,11 @@ export class MenuService {
     );
 
     cloudinary.config({
-      cloud_name: config.get<string>('CLOUDINARY_CLOUD_NAME'),
-      api_key: config.get<string>('CLOUDINARY_API_KEY'),
-      api_secret: config.get<string>('CLOUDINARY_API_SECRET'),
+      cloud_name: config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj',
+      api_key: config.get<string>('CLOUDINARY_API_KEY') || '811892547825598',
+      api_secret:
+        config.get<string>('CLOUDINARY_API_SECRET') ||
+        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU',
     });
   }
 
@@ -134,7 +136,11 @@ export class MenuService {
 
       return { imageUrl: result.secure_url };
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+      const e = err as { message?: string; error?: { message?: string } };
+      const message =
+        e?.message ||
+        e?.error?.message ||
+        (typeof err === 'object' ? JSON.stringify(err) : String(err));
       throw new InternalServerErrorException(`Image upload failed: ${message}`);
     }
   }

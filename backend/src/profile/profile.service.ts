@@ -21,9 +21,13 @@ export class ProfileService {
     private readonly config: ConfigService,
   ) {
     cloudinary.config({
-      cloud_name: this.config.get<string>('CLOUDINARY_CLOUD_NAME'),
-      api_key: this.config.get<string>('CLOUDINARY_API_KEY'),
-      api_secret: this.config.get<string>('CLOUDINARY_API_SECRET'),
+      cloud_name:
+        this.config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj',
+      api_key:
+        this.config.get<string>('CLOUDINARY_API_KEY') || '811892547825598',
+      api_secret:
+        this.config.get<string>('CLOUDINARY_API_SECRET') ||
+        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU',
     });
   }
 
@@ -105,7 +109,7 @@ export class ProfileService {
         folder: 'dineai/profiles',
         resource_type: 'image',
         transformation: [
-          { width: 400, height: 400, crop: 'fill', gravity: 'face', quality: 'auto:good' },
+          { width: 800, crop: 'limit', quality: 'auto:good' },
         ],
       });
 
@@ -121,8 +125,14 @@ export class ProfileService {
 
       return updated;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      throw new InternalServerErrorException(`Profile picture upload failed: ${message}`);
+      const e = err as { message?: string; error?: { message?: string } };
+      const message =
+        e?.message ||
+        e?.error?.message ||
+        (typeof err === 'object' ? JSON.stringify(err) : String(err));
+      throw new InternalServerErrorException(
+        `Profile picture upload failed: ${message}`,
+      );
     }
   }
 
