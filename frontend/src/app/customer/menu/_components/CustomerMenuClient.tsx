@@ -1314,40 +1314,6 @@ export default function CustomerMenuClient() {
             isConnected={groupConnected}
           />
 
-          {/* Call waiter button */}
-          <button
-            onClick={() => {
-              if (callCooldown) return;
-              callWaiter();
-              setCallCooldown(true);
-              setTimeout(() => setCallCooldown(false), 30_000);
-            }}
-            disabled={callCooldown}
-            className="relative flex items-center justify-center transition-all duration-200 active:scale-95 disabled:opacity-50"
-            style={{
-              width:        44,
-              height:       44,
-              borderRadius: 14,
-              background:   callCooldown
-                ? "rgba(52,211,153,0.10)"
-                : "rgba(255,255,255,0.05)",
-              border: callCooldown
-                ? "1px solid rgba(52,211,153,0.35)"
-                : "1px solid rgba(255,255,255,0.08)",
-            }}
-            aria-label="Call waiter"
-          >
-            <BellRing
-              style={{
-                width:  18,
-                height: 18,
-                color:  callCooldown ? "rgba(52,211,153,0.85)" : "rgba(255,255,255,0.38)",
-              }}
-              strokeWidth={2}
-              className={callCooldown ? "animate-bounce" : ""}
-            />
-          </button>
-
           {/* Cart button */}
           <button
             ref={cartBtnRef}
@@ -1681,6 +1647,64 @@ export default function CustomerMenuClient() {
           />
         )}
       </AnimatePresence>
+
+      {/* ── Floating Call Waiter Action Button ───────────────────────────── */}
+      <motion.button
+        onClick={() => {
+          if (callCooldown) return;
+          callWaiter();
+          setCallCooldown(true);
+          setTimeout(() => setCallCooldown(false), 30_000);
+        }}
+        disabled={callCooldown}
+        initial={{ opacity: 0, scale: 0.85, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        className="fixed bottom-5 left-4 sm:left-6 z-30 flex items-center gap-2.5 px-4 py-3 rounded-full font-poppins text-[12px] sm:text-[13px] font-bold transition-all duration-300 shadow-[0_10px_30px_rgba(0,0,0,0.65)] backdrop-blur-xl active:scale-95 disabled:cursor-not-allowed"
+        style={{
+          background: callCooldown
+            ? "linear-gradient(135deg, rgba(6,78,59,0.95), rgba(4,120,87,0.95))"
+            : "linear-gradient(135deg, rgba(30,22,14,0.96), rgba(16,12,8,0.98))",
+          border: callCooldown
+            ? "1px solid rgba(52,211,153,0.50)"
+            : "1px solid rgba(245,158,11,0.40)",
+          boxShadow: callCooldown
+            ? "0 0 25px rgba(16,185,129,0.35), 0 10px 30px rgba(0,0,0,0.6)"
+            : "0 0 25px rgba(245,158,11,0.20), 0 10px 30px rgba(0,0,0,0.6)",
+        }}
+        aria-label="Call waiter"
+      >
+        <div
+          className="w-7 h-7 rounded-full flex items-center justify-center -ml-1 shadow-inner"
+          style={{
+            background: callCooldown
+              ? "rgba(16,185,129,0.25)"
+              : "linear-gradient(135deg, #d97706, #f59e0b)",
+          }}
+        >
+          <BellRing
+            className={`w-3.5 h-3.5 ${
+              callCooldown
+                ? "text-emerald-200 animate-bounce"
+                : "text-slate-950"
+            }`}
+            strokeWidth={2.5}
+          />
+        </div>
+        <span
+          className={
+            callCooldown
+              ? "text-emerald-100 font-semibold"
+              : "text-amber-100 font-bold"
+          }
+        >
+          {callCooldown ? "Waiter Alerted" : "Call Waiter"}
+        </span>
+        {callCooldown && (
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+        )}
+      </motion.button>
     </motion.div>
   );
 }
