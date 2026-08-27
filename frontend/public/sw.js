@@ -1,4 +1,4 @@
-const CACHE_NAME = "dineai-staff-shell-v3";
+const CACHE_NAME = "dineai-staff-shell-v4";
 const SHELL_URLS = [
   "/login",
   "/staff-manifest.webmanifest",
@@ -70,5 +70,26 @@ self.addEventListener("fetch", (event) => {
         return response;
       });
     }),
+  );
+});
+
+// Handle clicking on background push / system notifications
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const urlToOpen = event.notification.data?.url || "/waiter";
+
+  event.waitUntil(
+    clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.includes(urlToOpen) && "focus" in client) {
+            return client.focus();
+          }
+        }
+        if (clients.openWindow) {
+          return clients.openWindow(urlToOpen);
+        }
+      }),
   );
 });

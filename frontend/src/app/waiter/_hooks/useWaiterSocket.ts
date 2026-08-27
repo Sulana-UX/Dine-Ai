@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { io, type Socket } from "socket.io-client";
 import { getWsUrl } from "@/lib/socket-url";
+import { requestNotificationPermission, sendStaffNotification } from "@/lib/notifications";
 
 function getToken(): string | null {
   if (typeof document === "undefined") return null;
@@ -37,6 +38,9 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
     const wsUrl  = getWsUrl();
     const token  = getToken();
 
+    // Automatically ask for notification permission on staff device
+    requestNotificationPermission().catch(() => {});
+
     const socket = io(`${wsUrl}/waiter`, {
       auth:         token ? { token } : {},
       transports:   ["polling", "websocket"],
@@ -49,6 +53,15 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
     });
 
     socket.on("waiter:incoming_call", ({ tableNumber }: { tableNumber: string }) => {
+      // Send device notification with distinctive vibration
+      sendStaffNotification({
+        title: `🛎️ Table ${tableNumber} is Calling!`,
+        body: `Customer at Table ${tableNumber} requested assistance.`,
+        tag: `waiter-call-${tableNumber}`,
+        url: "/waiter",
+        vibrate: [350, 150, 350, 150, 600],
+        requireInteraction: true,
+      });
       optionsRef.current.onCall?.(tableNumber);
     });
 
@@ -56,6 +69,14 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
       const audio = new Audio("/mixkit-correct-answer-tone-2870.wav");
       audio.volume = 0.85;
       audio.play().catch(() => {});
+
+      sendStaffNotification({
+        title: `🍲 Dish Ready: Table ${tableNumber}`,
+        body: `A kitchen item for Table ${tableNumber} is ready to serve.`,
+        tag: `item-ready-${tableNumber}`,
+        url: "/waiter",
+        vibrate: [200, 100, 200],
+      });
       optionsRef.current.onItemReady?.(tableNumber);
     });
 
@@ -63,6 +84,14 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
       const audio = new Audio("/mixkit-happy-bells-notification-937.wav");
       audio.volume = 0.85;
       audio.play().catch(() => {});
+
+      sendStaffNotification({
+        title: `💳 Bill Request: Table ${payload.tableNumber}`,
+        body: `Guest requested the bill for Table ${payload.tableNumber} (Rs. ${payload.amount})`,
+        tag: `bill-req-${payload.tableNumber}`,
+        url: "/waiter",
+        vibrate: [250, 100, 250, 100, 400],
+      });
       optionsRef.current.onBillRequest?.(payload);
     });
 

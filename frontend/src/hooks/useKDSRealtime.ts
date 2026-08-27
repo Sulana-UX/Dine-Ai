@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { io, type Socket } from "socket.io-client";
 import { getWsUrl } from "@/lib/socket-url";
+import { requestNotificationPermission, sendStaffNotification } from "@/lib/notifications";
 import { useKDSStore, type KDSLiveItem, type ItemStatus } from "@/store/useKDSStore";
 
 interface NewItemPayload {
@@ -46,6 +47,8 @@ export function useKDSRealtime(chefId: number | null, muted: boolean): React.Ref
   useEffect(() => {
     if (!chefId) return;
 
+    requestNotificationPermission().catch(() => {});
+
     const wsUrl = getWsUrl();
     const socket = io(`${wsUrl}/kds`, {
       withCredentials: true,
@@ -82,6 +85,13 @@ export function useKDSRealtime(chefId: number | null, muted: boolean): React.Ref
       }));
       addItems(newItems);
       if (!mutedRef.current) new Audio("/mixkit-correct-answer-tone-2870.wav").play().catch(() => {});
+      sendStaffNotification({
+        title: `👨‍🍳 New Order: Table ${payload.tableNumber}`,
+        body: `${payload.items.length} item(s) ordered for Table ${payload.tableNumber}`,
+        tag: `kds-order-${payload.orderId}`,
+        url: "/chef",
+        vibrate: [200, 100, 200],
+      });
     });
 
     // A single item's status changed
