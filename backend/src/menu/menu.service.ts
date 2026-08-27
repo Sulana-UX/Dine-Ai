@@ -126,12 +126,31 @@ export class MenuService {
 
   async uploadImage(file: Express.Multer.File): Promise<{ imageUrl: string }> {
     try {
-      const dataUri = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+      const cloudName =
+        this.config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj';
+      const apiKey =
+        this.config.get<string>('CLOUDINARY_API_KEY') || '811892547825598';
+      const apiSecret =
+        this.config.get<string>('CLOUDINARY_API_SECRET') ||
+        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
 
-      const result = await cloudinary.uploader.upload(dataUri, {
-        folder: 'dineai/menu',
-        resource_type: 'image',
-        transformation: [{ width: 800, crop: 'limit', quality: 'auto:good' }],
+      const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'dineai/menu',
+            cloud_name: cloudName,
+            api_key: apiKey,
+            api_secret: apiSecret,
+            resource_type: 'image',
+            transformation: [{ width: 800, crop: 'limit', quality: 'auto:good' }],
+          },
+          (error, res) => {
+            if (error) reject(error);
+            else if (res) resolve(res);
+            else reject(new Error('Cloudinary returned empty response'));
+          },
+        );
+        stream.end(file.buffer);
       });
 
       return { imageUrl: result.secure_url };

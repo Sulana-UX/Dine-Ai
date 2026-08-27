@@ -103,14 +103,31 @@ export class ProfileService {
 
   async uploadProfilePicture(userId: number, file: Express.Multer.File) {
     try {
-      const dataUri = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+      const cloudName =
+        this.config.get<string>('CLOUDINARY_CLOUD_NAME') || 'dr1sdqxoj';
+      const apiKey =
+        this.config.get<string>('CLOUDINARY_API_KEY') || '811892547825598';
+      const apiSecret =
+        this.config.get<string>('CLOUDINARY_API_SECRET') ||
+        'jp6aTGr6gv5acwQ5N3Bo0bYTnFU';
 
-      const result = await cloudinary.uploader.upload(dataUri, {
-        folder: 'dineai/profiles',
-        resource_type: 'image',
-        transformation: [
-          { width: 800, crop: 'limit', quality: 'auto:good' },
-        ],
+      const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'dineai/profiles',
+            cloud_name: cloudName,
+            api_key: apiKey,
+            api_secret: apiSecret,
+            resource_type: 'image',
+            transformation: [{ width: 600, crop: 'limit', quality: 'auto:good' }],
+          },
+          (error, res) => {
+            if (error) reject(error);
+            else if (res) resolve(res);
+            else reject(new Error('Cloudinary returned empty response'));
+          },
+        );
+        stream.end(file.buffer);
       });
 
       const updated = await this.profileRepo.updateProfile(userId, {
