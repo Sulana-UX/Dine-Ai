@@ -241,7 +241,7 @@ export default function StaffDashboard() {
   // â"€â"€ Render â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
 
   return (
-    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto">
+    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto font-poppins">
 
       {/* Page heading */}
       <div className="flex items-start sm:items-center justify-between gap-4">

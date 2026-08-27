@@ -93,20 +93,22 @@ function SidebarContent({
       <Link
         href={href}
         onClick={onClose}
-        className={`group flex items-center gap-3 px-3 py-[9px] rounded-xl text-[13px] font-medium transition-all duration-150 ${
+        className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-poppins transition-all duration-200 ${
           active
-            ? "bg-[#f97316]/10 text-[#f97316]"
-            : "text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+            ? "bg-gradient-to-r from-amber-500/15 to-orange-500/10 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/20 shadow-xs"
+            : "font-medium text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-slate-100"
         }`}
       >
         <Icon
-          className={`w-[15px] h-[15px] flex-shrink-0 transition-colors ${
-            active ? "text-[#f97316]" : "text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300"
+          className={`w-[16px] h-[16px] flex-shrink-0 transition-colors ${
+            active ? "text-amber-500" : "text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300"
           }`}
           strokeWidth={active ? 2.5 : 2}
         />
         <span className="flex-1">{label}</span>
-        {active && <span className="w-1.5 h-1.5 rounded-full bg-[#f97316] flex-shrink-0" />}
+        {active && (
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)] flex-shrink-0" />
+        )}
       </Link>
     );
   }
@@ -118,30 +120,26 @@ function SidebarContent({
   }
 
   return (
-    <div className="flex flex-col h-full select-none">
+    <div className="flex flex-col h-full select-none font-poppins">
       {/* Logo */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700 flex-shrink-0">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 dark:border-slate-700/80 flex-shrink-0">
         <Link href="/admin" onClick={onClose} className="flex items-center gap-3">
           <Image
             src="/aura-logo.png"
             alt="Aura"
             width={100}
             height={40}
-            className="h-[40px] w-auto object-contain select-none flex-shrink-0"
+            className="h-[38px] w-auto object-contain select-none flex-shrink-0 drop-shadow-sm"
             priority
           />
-          <p
-            className="select-none leading-[1.2] text-slate-800 dark:text-slate-100"
-            style={{
-              fontFamily:    "var(--font-cormorant), 'Cormorant Garamond', Georgia, serif",
-              fontSize:      "17px",
-              fontWeight:    600,
-              fontStyle:     "italic",
-              letterSpacing: "0.06em",
-            }}
-          >
-            Aura<br />Luxury Dining
-          </p>
+          <div className="leading-tight">
+            <p className="font-poppins font-black text-[14px] tracking-tight text-slate-800 dark:text-slate-100">
+              Aura Dining
+            </p>
+            <p className="font-poppins text-[9.5px] font-bold tracking-[0.18em] uppercase text-amber-500">
+              Manager Hub
+            </p>
+          </div>
         </Link>
         {onClose && (
           <button
@@ -183,19 +181,19 @@ function SidebarContent({
       </nav>
 
       {/* User footer */}
-      <div className="px-3 pb-4 flex-shrink-0 border-t border-slate-100 dark:border-slate-700 pt-3">
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 mb-1.5">
-          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#f97316] to-[#ea580c] flex items-center justify-center flex-shrink-0">
-            <span className="text-white text-[11px] font-bold">M</span>
+      <div className="px-3 pb-4 flex-shrink-0 border-t border-slate-100 dark:border-slate-700/80 pt-3">
+        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-100 dark:border-slate-700/50 mb-2">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center flex-shrink-0 shadow-md shadow-amber-500/20">
+            <span className="text-white text-[12px] font-bold">M</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[12px] font-semibold text-slate-800 dark:text-slate-100 truncate leading-tight">Manager</p>
-            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight">Aura Luxury Dining</p>
+            <p className="text-[12.5px] font-bold text-slate-800 dark:text-slate-100 truncate leading-tight">Manager</p>
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight mt-0.5">Aura Staff Portal</p>
           </div>
         </div>
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all duration-150"
+          className="flex w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 dark:hover:text-red-400 transition-all duration-150"
         >
           <LogOut className="w-[15px] h-[15px]" strokeWidth={2} />
           Sign Out
@@ -323,8 +321,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               </span>
               <input
                 type="search"
-                placeholder="Search…"
-                className="w-40 xl:w-52 pl-9 pr-4 py-[7px] text-[12px] text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-600 focus:border-orange-300 focus:ring-2 focus:ring-orange-400/10 transition-all duration-200"
+                placeholder="Search portal…"
+                className="w-40 xl:w-56 pl-9 pr-4 py-[7.5px] text-[12px] font-poppins text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 rounded-xl outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-600 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/15 transition-all duration-200"
               />
             </div>
 
@@ -335,7 +333,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             {(() => {
               const unread = notifs.filter((n) => !n.read).length;
               return (
-                <div ref={notifRef} className="relative">
+                <div ref={notifRef} className="relative font-poppins">
                   <button
                     onClick={() => setNotifOpen((v) => !v)}
                     className="relative p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
@@ -343,14 +341,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                   >
                     <Bell className="w-[18px] h-[18px]" strokeWidth={2} />
                     {unread > 0 && (
-                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-[3px] rounded-full bg-red-500 ring-[2px] ring-white dark:ring-slate-800 flex items-center justify-center">
+                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-[3px] rounded-full bg-red-500 ring-[2px] ring-white dark:ring-slate-800 flex items-center justify-center shadow-xs">
                         <span className="text-white text-[9px] font-bold leading-none">{unread > 9 ? "9+" : unread}</span>
                       </span>
                     )}
                   </button>
 
                   {notifOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-[320px] bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-xl dark:shadow-slate-950 z-30 overflow-hidden">
+                    <div className="absolute right-0 top-full mt-2 w-[320px] bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-2xl dark:shadow-slate-950 z-30 overflow-hidden font-poppins">
                       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700">
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-slate-500 dark:text-slate-400">
@@ -365,7 +363,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                         {notifs.length > 0 && (
                           <button
                             onClick={() => setNotifs((prev) => prev.map((n) => ({ ...n, read: true })))}
-                            className="text-[10px] font-semibold text-[#f97316] hover:underline"
+                            className="text-[10px] font-semibold text-amber-600 hover:underline"
                           >
                             Mark all read
                           </button>
@@ -376,7 +374,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                         {notifs.length === 0 ? (
                           <div className="flex flex-col items-center justify-center py-8 gap-2 text-slate-400 dark:text-slate-500">
                             <Bell className="w-6 h-6 opacity-40" strokeWidth={1.5} />
-                            <p className="text-[12px]">No notifications</p>
+                            <p className="text-[12px] font-medium">No notifications</p>
                           </div>
                         ) : (
                           notifs.map((n) => {
@@ -398,11 +396,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                                   <WifiOff className={`w-3.5 h-3.5 ${iconClass}`} strokeWidth={2} />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                  <p className={`text-[12px] font-medium leading-snug ${n.read ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-200"}`}>
+                                  <p className={`text-[12px] font-semibold leading-snug ${n.read ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-200"}`}>
                                     {n.title}
                                   </p>
-                                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-snug">{n.body}</p>
-                                  <p className="text-[10px] text-slate-300 dark:text-slate-600 mt-1">{timeAgoLabel(n.time)}</p>
+                                  <p className="text-[10.5px] text-slate-400 dark:text-slate-500 mt-0.5 leading-snug">{n.body}</p>
+                                  <p className="text-[9.5px] text-slate-300 dark:text-slate-600 mt-1">{timeAgoLabel(n.time)}</p>
                                 </div>
                               </div>
                             );
@@ -415,7 +413,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                           onClick={() => setNotifs([])}
                           className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-700 text-center cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
                         >
-                          <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hover:text-red-400 transition-colors">
+                          <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 hover:text-red-400 transition-colors">
                             Clear all
                           </span>
                         </div>
@@ -427,13 +425,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             })()}
 
             {/* User avatar */}
-            <div className="flex items-center gap-2.5 pl-2 sm:pl-3 sm:border-l sm:border-slate-100 dark:sm:border-slate-700 ml-1">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#f97316] to-[#ea580c] flex items-center justify-center shadow-[0_2px_6px_rgba(249,115,22,0.35)] flex-shrink-0">
-                <span className="text-white text-[11px] font-bold">M</span>
+            <div className="flex items-center gap-2.5 pl-2 sm:pl-3 sm:border-l sm:border-slate-100 dark:sm:border-slate-700 ml-1 font-poppins">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-md shadow-amber-500/25 flex-shrink-0">
+                <span className="text-white text-[12px] font-bold">M</span>
               </div>
               <div className="hidden sm:block leading-tight">
-                <p className="text-[12px] font-semibold text-slate-800 dark:text-slate-100">Manager</p>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500">Admin</p>
+                <p className="text-[12px] font-bold text-slate-800 dark:text-slate-100">Manager</p>
+                <p className="text-[10px] font-semibold text-amber-500">Aura Admin</p>
               </div>
             </div>
           </div>

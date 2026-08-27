@@ -121,7 +121,7 @@ export default function TableCard({ table, now, onClearSeat }: TableCardProps) {
     <div className={`
       bg-white rounded-2xl border-2 ${s.border}
       shadow-sm hover:shadow-md transition-shadow duration-200
-      flex flex-col overflow-hidden
+      flex flex-col overflow-hidden font-poppins
     `}>
 
       {/* ── Awaiting payment banner ────────────────────────────────────── */}

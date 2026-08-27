@@ -200,7 +200,7 @@ export default function FeedbackClient() {
   const withComments    = entries.filter((e) => e.comment.trim().length > 0).length;
 
   return (
-    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto">
+    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto font-poppins">
 
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div>

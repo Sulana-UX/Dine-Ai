@@ -89,9 +89,9 @@ const STATUS_LABELS: Record<RecentOrder["status"], string> = {
 };
 
 const QUICK_ACTIONS = [
-  { label: "Add Menu Item",    href: "/admin/menu",   icon: UtensilsCrossed, color: "text-[#f97316]",                         bg: "bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/20 dark:hover:bg-orange-900/30"   },
-  { label: "Generate QR Code", href: "/admin/tables", icon: QrCode,          color: "text-blue-600 dark:text-blue-400",        bg: "bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/30"           },
-  { label: "Add Staff Member", href: "/admin/staff",  icon: Users,           color: "text-emerald-600 dark:text-emerald-400",  bg: "bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:hover:bg-emerald-900/30" },
+  { label: "Add Menu Item",    href: "/admin/menu",   icon: UtensilsCrossed, color: "text-amber-600 dark:text-amber-400",     bg: "bg-amber-500/10 hover:bg-amber-500/15 border-amber-500/25"   },
+  { label: "Generate QR Code", href: "/admin/tables", icon: QrCode,          color: "text-blue-600 dark:text-blue-400",        bg: "bg-blue-500/10 hover:bg-blue-500/15 border-blue-500/25"           },
+  { label: "Add Staff Member", href: "/admin/staff",  icon: Users,           color: "text-emerald-600 dark:text-emerald-400",  bg: "bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-500/25" },
 ];
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -109,31 +109,31 @@ function MetricCard({
   loading:   boolean;
 }) {
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 shadow-sm hover:shadow-md transition-shadow duration-200">
-      <div className="flex items-start justify-between mb-4">
-        <p className="text-[10px] font-bold tracking-[0.18em] uppercase text-slate-400 dark:text-slate-500 leading-tight">
+    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/80 p-5 shadow-xs hover:shadow-md hover:border-slate-200 dark:hover:border-slate-600 transition-all duration-200 font-poppins">
+      <div className="flex items-start justify-between mb-3.5">
+        <p className="text-[10.5px] font-bold tracking-[0.16em] uppercase text-slate-400 dark:text-slate-500 leading-tight">
           {label}
         </p>
-        <div className={`w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center flex-shrink-0`}>
-          <Icon className={`w-[17px] h-[17px] ${iconColor}`} strokeWidth={2} />
+        <div className={`w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center flex-shrink-0 shadow-xs`}>
+          <Icon className={`w-[17px] h-[17px] ${iconColor}`} strokeWidth={2.2} />
         </div>
       </div>
 
-      <div className="flex items-end gap-1 mb-2.5">
+      <div className="flex items-baseline gap-1.5 mb-2">
         {loading ? (
-          <div className="h-8 w-16 rounded-lg bg-slate-100 dark:bg-slate-700 animate-pulse" />
+          <div className="h-8 w-20 rounded-lg bg-slate-100 dark:bg-slate-700 animate-pulse" />
         ) : (
           <>
-            <span className="text-[2rem] font-black text-slate-800 dark:text-slate-100 tracking-tight leading-none">{value}</span>
+            <span className="text-[2.1rem] font-black text-slate-800 dark:text-slate-100 tracking-tight leading-none tabular-nums font-poppins">{value}</span>
             {valueNote && (
-              <span className="text-base font-medium text-slate-400 dark:text-slate-500 mb-0.5">{valueNote}</span>
+              <span className="text-[15px] font-semibold text-slate-400 dark:text-slate-500">{valueNote}</span>
             )}
           </>
         )}
       </div>
 
       {sub && (
-        <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">{sub}</p>
+        <p className="text-[11.5px] text-slate-400 dark:text-slate-400 font-medium">{sub}</p>
       )}
     </div>
   );
@@ -237,7 +237,7 @@ export default function AdminOverviewPage() {
   ];
 
   return (
-    <div className="p-6 lg:p-8 space-y-8 max-w-[1400px] mx-auto">
+    <div className="p-6 lg:p-8 space-y-8 max-w-[1400px] mx-auto font-poppins">
 
       {/* ── Page heading ───────────────────────────────────────────── */}
       <div className="flex items-start justify-between">

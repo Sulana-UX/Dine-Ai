@@ -118,7 +118,7 @@ export default function StoreSettingsClient() {
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
+    <div className="p-6 max-w-2xl mx-auto font-poppins">
 
       {/* Page header */}
       <div className="mb-8">

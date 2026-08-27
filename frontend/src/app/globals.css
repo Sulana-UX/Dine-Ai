@@ -88,7 +88,15 @@
   }
 }
 
-.font-poppins {
+@theme {
+  --font-poppins: var(--font-poppins), 'Poppins', sans-serif;
+}
+
+.font-poppins,
+.font-poppins button,
+.font-poppins input,
+.font-poppins select,
+.font-poppins textarea {
   font-family: var(--font-poppins), 'Poppins', sans-serif;
 }
 

@@ -347,7 +347,7 @@ export default function ProfileSettings({ role }: { role: Role }) {
   // ─────────────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 lg:p-8 max-w-3xl mx-auto">
+    <div className="p-6 lg:p-8 max-w-3xl mx-auto font-poppins">
 
       {/* ── Toast stack ────────────────────────────────────────────────────── */}
       <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">

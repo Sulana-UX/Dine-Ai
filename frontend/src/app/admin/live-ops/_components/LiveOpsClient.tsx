@@ -120,7 +120,7 @@ export default function LiveOpsClient() {
   const occupied = tables.filter((t) => t.status !== "AVAILABLE").length;
 
   return (
-    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto">
+    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto font-poppins">
 
       {/* ── All-waiters-offline alert ────────────────────────────────────── */}
       {allWaitersOffline && (

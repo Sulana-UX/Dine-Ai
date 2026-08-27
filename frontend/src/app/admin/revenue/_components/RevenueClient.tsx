@@ -238,7 +238,7 @@ export default function RevenueClient() {
     : bills;
 
   return (
-    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto">
+    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto font-poppins">
 
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">

@@ -79,7 +79,7 @@ export default function MenuCard({
       className={`
         bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm
         hover:shadow-md hover:-translate-y-0.5
-        flex flex-col overflow-hidden
+        flex flex-col overflow-hidden font-poppins
         transition-all duration-200
         ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"}
       `}

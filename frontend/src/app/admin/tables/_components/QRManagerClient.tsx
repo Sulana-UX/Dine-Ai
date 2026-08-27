@@ -62,7 +62,7 @@ export default function QRManagerClient() {
   }
 
   return (
-    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto">
+    <div className="p-6 lg:p-8 space-y-7 max-w-[1400px] mx-auto font-poppins">
 
       {/* ── Page heading ─────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">

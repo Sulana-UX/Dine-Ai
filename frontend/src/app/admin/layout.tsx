@@ -16,7 +16,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <ThemeProvider>
       <StaffPwaRegister />
       <SuspensionGuard />
-      <AdminShell>{children}</AdminShell>
+      <div className="font-poppins antialiased min-h-screen">
+        <AdminShell>{children}</AdminShell>
+      </div>
     </ThemeProvider>
   );
 }
