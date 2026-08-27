@@ -26,7 +26,10 @@ export class MailService {
     role: string,
     kitchenSection?: string | null,
   ): Promise<void> {
-    const loginUrl = `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/login`;
+    const frontendUrl =
+      process.env.FRONTEND_URL?.split(',')[0]?.trim().replace(/\/$/, '') ||
+      'https://dine-ai-sandy.vercel.app';
+    const loginUrl = `${frontendUrl}/login`;
 
     try {
       await this.mailer.sendMail({

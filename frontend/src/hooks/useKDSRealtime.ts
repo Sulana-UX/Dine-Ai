@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { io, type Socket } from "socket.io-client";
+import { getWsUrl } from "@/lib/socket-url";
 import { useKDSStore, type KDSLiveItem, type ItemStatus } from "@/store/useKDSStore";
 
 interface NewItemPayload {
@@ -45,10 +46,10 @@ export function useKDSRealtime(chefId: number | null, muted: boolean): React.Ref
   useEffect(() => {
     if (!chefId) return;
 
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001";
+    const wsUrl = getWsUrl();
     const socket = io(`${wsUrl}/kds`, {
       withCredentials: true,
-      transports:      ["websocket"],
+      transports:      ["polling", "websocket"],
     });
     socketRef.current = socket;
 

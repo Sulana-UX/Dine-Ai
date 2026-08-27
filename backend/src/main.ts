@@ -20,15 +20,33 @@ async function bootstrap() {
     }),
   );
 
-  const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:3000')
+  const allowedOrigins = (
+    process.env.FRONTEND_URL ?? 'https://dine-ai-sandy.vercel.app,http://localhost:3000'
+  )
     .split(',')
-    .map((s) => s.trim());
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean);
 
   app.enableCors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/$/, '');
+      if (
+        allowedOrigins.includes(normalized) ||
+        allowedOrigins.includes('*') ||
+        /^https:\/\/.*\.vercel\.app$/.test(normalized) ||
+        /^http:\/\/localhost(:\d+)?$/.test(normalized) ||
+        /^http:\/\/127\.0\.0\.1(:\d+)?$/.test(normalized) ||
+        /^http:\/\/192\.168\.\d+\.\d+(:\d+)?$/.test(normalized)
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, true);
+    },
     credentials: true,
   });
 
-  await app.listen(process.env.PORT ?? 3001);
+  const port = process.env.PORT ?? 3001;
+  await app.listen(port, '0.0.0.0');
 }
 bootstrap();

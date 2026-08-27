@@ -23,7 +23,11 @@ export default function QRCard({ table, hotelName, onUpdate, onDelete }: QRCardP
   const [downloading, setDownloading] = useState(false);
 
   async function handleGenerate() {
-    const url = `https://dineai.com/scan?table=${encodeURIComponent(table.tableNumber)}`;
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : (process.env.NEXT_PUBLIC_APP_URL || "https://dine-ai-sandy.vercel.app");
+    const url = `${origin}/scan?table=${encodeURIComponent(table.tableNumber)}`;
     setGenerating(true);
     try {
       await onUpdate(table.id, url);

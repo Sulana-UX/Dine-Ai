@@ -31,8 +31,12 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
 
-  // Never intercept API calls — always hit the network so staff data stays live.
-  if (request.method !== "GET" || request.url.includes("/api/")) {
+  // Never intercept API calls or Socket.io polling — always hit the network.
+  if (
+    request.method !== "GET" ||
+    request.url.includes("/api/") ||
+    request.url.includes("/socket.io/")
+  ) {
     return;
   }
 

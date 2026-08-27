@@ -23,9 +23,7 @@ import {
 @WebSocketGateway({
   namespace: '/kds',
   cors: {
-    origin: (process.env.FRONTEND_URL ?? 'http://localhost:3000')
-      .split(',')
-      .map((s) => s.trim()),
+    origin: true,
     credentials: true,
   },
 })

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
+import { getWsUrl } from "@/lib/socket-url";
 import { ShieldOff } from "lucide-react";
 
 function getToken(): string | null {
@@ -42,9 +43,7 @@ export default function SuspensionGuard() {
       })
       .catch(() => {});
 
-    const wsUrl =
-      process.env.NEXT_PUBLIC_WS_URL ??
-      `http://${window.location.hostname}:3001`;
+    const wsUrl = getWsUrl();
 
     const socket = io(`${wsUrl}/staff`, {
       auth: { token },

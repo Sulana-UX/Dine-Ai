@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Clock, Search, X } from "lucide-react";
 import { io, type Socket } from "socket.io-client";
+import { getWsUrl } from "@/lib/socket-url";
 import type { MenuItem, MenuCategory } from "@/types";
 
 const PUBLIC_URL = "/api/v1/menu/public";
@@ -55,9 +56,9 @@ export function MenuStatusView() {
 
   // ── Socket.IO — /menu namespace ──────────────────────────────────────────
   useEffect(() => {
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001";
+    const wsUrl = getWsUrl();
     const socket = io(`${wsUrl}/menu`, {
-      transports:   ["websocket"],
+      transports:   ["polling", "websocket"],
       reconnection: true,
     });
     socketRef.current = socket;

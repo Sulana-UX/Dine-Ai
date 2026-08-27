@@ -38,7 +38,8 @@ export class PaymentsService {
     this.merchantSecret = this.config.getOrThrow('PAYHERE_SECRET');
     this.isSandbox = this.config.get('PAYHERE_MODE') !== 'live';
     this.backendUrl =
-      this.config.get('BACKEND_PUBLIC_URL') ?? 'http://localhost:3001';
+      this.config.get('BACKEND_PUBLIC_URL') ||
+      'https://dine-ai-backend-fhagaeh8fehkaxgt.austriaeast-01.azurewebsites.net';
   }
 
   async initiatePayment(dto: InitiatePaymentDto) {

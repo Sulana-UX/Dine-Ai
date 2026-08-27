@@ -15,6 +15,7 @@ import {
 import type { MenuItem, MenuCategory } from "@/types";
 import type { Socket } from "socket.io-client";
 import { io } from "socket.io-client";
+import { getWsUrl } from "@/lib/socket-url";
 import { fetchPublicMenu } from "../_services/customer-menu.service";
 import { getSession, setSession, clearSession, type DineSession } from "@/lib/session";
 import CartModal from "./CartModal";
@@ -1093,8 +1094,8 @@ export default function CustomerMenuClient() {
 
   // Real-time sync — listen for manager mutations and expose socket for orders
   useEffect(() => {
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001";
-    const socket = io(`${wsUrl}/menu`, { transports: ["websocket"], withCredentials: true });
+    const wsUrl = getWsUrl();
+    const socket = io(`${wsUrl}/menu`, { transports: ["polling", "websocket"], withCredentials: true });
 
     socket.on("connect", () => setMenuSocket(socket));
 

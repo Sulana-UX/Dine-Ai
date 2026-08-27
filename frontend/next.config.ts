@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:3001";
+const BACKEND_URL =
+  process.env.BACKEND_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://dine-ai-backend-fhagaeh8fehkaxgt.austriaeast-01.azurewebsites.net"
+    : "http://localhost:3001");
 
 const nextConfig: NextConfig = {
   // Lets devices on the LAN (e.g. testing on a phone) load JS chunks from

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { io, type Socket } from "socket.io-client";
+import { getWsUrl } from "@/lib/socket-url";
 
 function getToken(): string | null {
   if (typeof document === "undefined") return null;
@@ -33,12 +34,12 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    const wsUrl  = process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001";
+    const wsUrl  = getWsUrl();
     const token  = getToken();
 
     const socket = io(`${wsUrl}/waiter`, {
       auth:         token ? { token } : {},
-      transports:   ["websocket"],
+      transports:   ["polling", "websocket"],
       reconnection: true,
     });
     socketRef.current = socket;

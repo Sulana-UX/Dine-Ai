@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { io, type Socket } from "socket.io-client";
+import { getWsUrl } from "@/lib/socket-url";
 import type { MenuItem, MenuCategory } from "@/types";
 import { useCartStore, type CartEntry, type OrderItemStatus } from "@/store/useCartStore";
 
@@ -91,9 +92,9 @@ export function useGroupOrder(
 
     let active = true; // guard against StrictMode double-fire
 
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001";
+    const wsUrl = getWsUrl();
     const socket = io(`${wsUrl}/group`, {
-      transports:      ["websocket"],
+      transports:      ["polling", "websocket"],
       withCredentials: true,
     });
     socketRef.current = socket;

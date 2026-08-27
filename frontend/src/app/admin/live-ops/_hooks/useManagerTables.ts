@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { io, type Socket } from "socket.io-client";
+import { getWsUrl } from "@/lib/socket-url";
 import type { TableData } from "@/types";
 
 function getAuthHeaders(): Record<string, string> {
@@ -71,7 +72,7 @@ export function useManagerTables(): UseManagerTablesReturn {
     const token = getToken();
     if (!token) return;
 
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? `http://${window.location.hostname}:3001`;
+    const wsUrl = getWsUrl();
     const socket: Socket = io(`${wsUrl}/staff`, {
       auth:       { token },
       transports: ["polling", "websocket"],

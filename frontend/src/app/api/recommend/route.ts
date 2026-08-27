@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import type { MenuItem } from "@/types";
 
-const BACKEND    = process.env.BACKEND_URL     ?? "http://localhost:3001";
+const BACKEND =
+  process.env.BACKEND_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://dine-ai-backend-fhagaeh8fehkaxgt.austriaeast-01.azurewebsites.net"
+    : "http://localhost:3001");
 const AI_SERVICE = process.env.AI_SERVICE_URL  ?? "http://localhost:8000";
 
 // ── Weather ────────────────────────────────────────────────────────────────────
