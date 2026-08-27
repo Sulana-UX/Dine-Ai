@@ -277,7 +277,20 @@ export default function KDSDashboard() {
     const idSet = new Set(batch.itemIds);
     liveQueue
       .filter((i) => idSet.has(i.id) && (i.status === "PENDING" || i.status === "QUEUED"))
-      .forEach((i) => socketRef.current?.emit("item:transition", { itemId: i.id, toStatus: "COOKING" }));
+      .forEach((i) => {
+        // Instant tactile optimistic state update
+        useKDSStore.getState().updateItemStatus(i.id, "COOKING");
+
+        // Sync via WebSocket + REST fallback
+        if (socketRef.current?.connected) {
+          socketRef.current.emit("item:transition", { itemId: i.id, toStatus: "COOKING" });
+        }
+        void fetch(`/api/v1/orders/items/${i.id}/transition`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify({ toStatus: "COOKING" }),
+        }).catch(() => {});
+      });
   }, [batchedCards, liveQueue, socketRef]);
 
   // Bump = chef finishes cooking → moves directly to READY in 1 tap (Click 2: Ready for Waiter)
@@ -288,7 +301,18 @@ export default function KDSDashboard() {
     liveQueue
       .filter((i) => idSet.has(i.id) && i.status !== "SERVED" && i.status !== "READY")
       .forEach((i) => {
-        socketRef.current?.emit("item:transition", { itemId: i.id, toStatus: "READY" });
+        // Instant tactile optimistic state update (clears card immediately)
+        useKDSStore.getState().updateItemStatus(i.id, "READY");
+
+        // Sync via WebSocket + REST fallback
+        if (socketRef.current?.connected) {
+          socketRef.current.emit("item:transition", { itemId: i.id, toStatus: "READY" });
+        }
+        void fetch(`/api/v1/orders/items/${i.id}/transition`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify({ toStatus: "READY" }),
+        }).catch(() => {});
       });
   }, [batchedCards, liveQueue, socketRef]);
 

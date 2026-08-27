@@ -19,12 +19,28 @@ const TIMESTAMP_FIELD: Partial<Record<ItemStatus, string>> = {
 };
 
 export function assertTransition(from: ItemStatus, to: ItemStatus): void {
+  if (from === to) return;
+
   const allowed = TRANSITIONS.get(from) ?? [];
-  if (!allowed.includes(to)) {
-    throw new BadRequestException(
-      `Cannot transition ${from} → ${to}. Allowed next: [${allowed.join(', ') || 'none'}]`,
-    );
+  if (allowed.includes(to)) return;
+
+  // Allow any forward lifecycle transition
+  const sequence: ItemStatus[] = [
+    ItemStatus.PENDING,
+    ItemStatus.QUEUED,
+    ItemStatus.COOKING,
+    ItemStatus.READY,
+    ItemStatus.SERVED,
+  ];
+  const fromIdx = sequence.indexOf(from);
+  const toIdx = sequence.indexOf(to);
+  if (fromIdx !== -1 && toIdx !== -1 && toIdx > fromIdx) {
+    return;
   }
+
+  throw new BadRequestException(
+    `Cannot transition ${from} → ${to}. Allowed next: [${allowed.join(', ') || 'none'}]`,
+  );
 }
 
 // Throws KITCHEN_IN_PROGRESS if any item is past PENDING — order is no longer cancellable

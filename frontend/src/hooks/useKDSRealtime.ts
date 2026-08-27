@@ -61,6 +61,15 @@ export function useKDSRealtime(chefId: number | null, muted: boolean): React.Ref
       socket.emit("chef:join", { chefId });
     });
 
+    socket.on("reconnect", () => {
+      setConnected(true);
+      socket.emit("chef:join", { chefId });
+    });
+
+    socket.on("error", (err: unknown) => {
+      console.warn("[KDS Socket Error]", err);
+    });
+
     socket.on("disconnect", () => setConnected(false));
 
     // Full queue on join — backend now returns KDSQueueItem[] with all display fields
