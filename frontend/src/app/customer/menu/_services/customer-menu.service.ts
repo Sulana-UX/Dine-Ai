@@ -90,10 +90,17 @@ const MOCK: MenuItem[] = [
 
 export async function fetchPublicMenu(): Promise<MenuItem[]> {
   try {
-    const res = await fetch(PUBLIC_URL, { cache: "no-store" });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(PUBLIC_URL, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
     if (!res.ok) throw new Error(`${res.status}`);
-    const data = await res.json() as MenuItem[];
-    return data.filter((i) => !i.isDeleted);
+    const data = (await res.json()) as MenuItem[];
+    const valid = Array.isArray(data) ? data.filter((i) => !i.isDeleted) : [];
+    return valid.length > 0 ? valid : MOCK;
   } catch {
     return MOCK;
   }

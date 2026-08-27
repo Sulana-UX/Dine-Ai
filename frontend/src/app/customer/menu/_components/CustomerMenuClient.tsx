@@ -95,9 +95,13 @@ function SwipeToJoin({
   const labelOpacity = useTransform(swipeX, [0, maxX * 0.45], [1, 0]);
   const arrowOpacity = useTransform(swipeX, [maxX * 0.65, maxX], [1, 0]);
 
+  function completeSwipe() {
+    animate(swipeX, maxX, { duration: 0.2, ease: "easeOut", onComplete: onSwipe });
+  }
+
   function handleDragEnd() {
-    if (swipeX.get() >= maxX * 0.8) {
-      animate(swipeX, maxX, { duration: 0.15, ease: "easeOut", onComplete: onSwipe });
+    if (swipeX.get() >= maxX * 0.35) {
+      completeSwipe();
     } else {
       animate(swipeX, 0, { type: "spring", stiffness: 400, damping: 35 });
     }
@@ -105,7 +109,8 @@ function SwipeToJoin({
 
   return (
     <div
-      className="relative h-[60px] rounded-full overflow-hidden select-none"
+      onClick={completeSwipe}
+      className="relative h-[60px] rounded-full overflow-hidden select-none cursor-pointer"
       style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}
     >
       {/* Gold fill */}
@@ -121,9 +126,9 @@ function SwipeToJoin({
       {/* Label */}
       <motion.span
         className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold tracking-[0.22em] uppercase pointer-events-none"
-        style={{ opacity: labelOpacity, color: "rgba(255,255,255,0.45)" }}
+        style={{ opacity: labelOpacity, color: "rgba(255,255,255,0.65)" }}
       >
-        Swipe to Join ›
+        Tap or Swipe to Join ›
       </motion.span>
 
       {/* Draggable thumb */}
@@ -135,6 +140,10 @@ function SwipeToJoin({
         dragElastic={0}
         dragMomentum={false}
         onDragEnd={handleDragEnd}
+        onClick={(e) => {
+          e.stopPropagation();
+          completeSwipe();
+        }}
         whileTap={{ scale: 0.92 }}
         whileHover={{ scale: 1.06 }}
       >
@@ -258,6 +267,7 @@ function NicknameOverlay({ message, onConfirm }: { message: string; onConfirm: (
             type="text"
             value={input}
             onChange={(e) => { setInput(e.target.value); if (error) setError(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter") handleSwipe(); }}
             placeholder="Your name or nickname…"
             maxLength={30}
             autoComplete="off"
@@ -1064,13 +1074,13 @@ export default function CustomerMenuClient() {
       .finally(() => setLoading(false));
 
     // Fetch live dish ratings calculated from guest feedback
-    fetch("/api/v1/feedback/item-ratings")
+    fetch("/api/v1/feedback/item-ratings", { signal: AbortSignal.timeout(3500) })
       .then((res) => (res.ok ? res.json() : {}))
       .then((data) => setItemRatings(data))
       .catch(() => {});
 
     // Fetch restaurant active theme
-    fetch("/api/v1/store-settings")
+    fetch("/api/v1/store-settings", { signal: AbortSignal.timeout(3500) })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.themeColor) {
