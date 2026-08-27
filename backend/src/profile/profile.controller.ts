@@ -93,4 +93,29 @@ export class ProfileController {
       file,
     );
   }
+
+  @Post('upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+      fileFilter: (_, file, cb) => {
+        if (file.mimetype.startsWith('image/')) {
+          cb(null, true);
+        } else {
+          cb(new BadRequestException('Only image files are accepted.'), false);
+        }
+      },
+    }),
+  )
+  uploadProfilePictureAlias(
+    @Req() req: Request,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file provided.');
+    return this.profileService.uploadProfilePicture(
+      (req as AuthRequest).user.sub,
+      file,
+    );
+  }
 }

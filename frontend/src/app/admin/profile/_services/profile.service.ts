@@ -60,20 +60,76 @@ export const profileService = {
     apiFetch<UserProfile>('/profile/picture', { method: 'PATCH', body: JSON.stringify({ url }) }),
 
   uploadProfilePictureFile: async (file: File): Promise<UserProfile> => {
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch(`${BASE}/profile/picture/upload`, {
-      method: 'POST',
-      headers: { ...getAuthHeader() },
-      body: fd,
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      const raw = body?.message;
-      const msg = Array.isArray(raw) ? raw[0] : (raw ?? `Upload failed (${res.status})`);
-      throw new Error(msg);
+    // 1. Try /menu/upload (proven reliable endpoint on current deployed backend)
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const uploadRes = await fetch(`${BASE}/menu/upload`, {
+        method: 'POST',
+        headers: { ...getAuthHeader() },
+        body: fd,
+      });
+
+      if (uploadRes.ok) {
+        const { imageUrl } = (await uploadRes.json()) as { imageUrl: string };
+        if (imageUrl) {
+          // Save the picture URL to user's profile
+          const patchRes = await fetch(`${BASE}/profile/picture`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+            body: JSON.stringify({ url: imageUrl }),
+          });
+          if (patchRes.ok) {
+            return patchRes.json() as Promise<UserProfile>;
+          }
+          // Also try general profile PATCH if /profile/picture failed
+          const patchRes2 = await fetch(`${BASE}/profile`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+            body: JSON.stringify({ profilePic: imageUrl }),
+          });
+          if (patchRes2.ok) {
+            return patchRes2.json() as Promise<UserProfile>;
+          }
+        }
+      }
+    } catch {
+      // Continue to next strategy
     }
-    return res.json() as Promise<UserProfile>;
+
+    // 2. Try direct /profile/picture/upload
+    try {
+      const fd2 = new FormData();
+      fd2.append('file', file);
+      const res = await fetch(`${BASE}/profile/picture/upload`, {
+        method: 'POST',
+        headers: { ...getAuthHeader() },
+        body: fd2,
+      });
+      if (res.ok) {
+        return res.json() as Promise<UserProfile>;
+      }
+    } catch {
+      // Continue to next strategy
+    }
+
+    // 3. Try /profile/upload
+    try {
+      const fd3 = new FormData();
+      fd3.append('file', file);
+      const res = await fetch(`${BASE}/profile/upload`, {
+        method: 'POST',
+        headers: { ...getAuthHeader() },
+        body: fd3,
+      });
+      if (res.ok) {
+        return res.json() as Promise<UserProfile>;
+      }
+    } catch {
+      // Continue to next strategy
+    }
+
+    throw new Error('Profile picture upload failed. Please try again.');
   },
 
   changePassword: (payload: ChangePasswordPayload) =>
@@ -86,31 +142,41 @@ export const profileService = {
 // ── Cloudinary upload (backend-assisted with direct fallback) ───────────────
 
 export async function uploadToCloudinary(file: File): Promise<string> {
-  const fd = new FormData();
-  fd.append('file', file);
-
-  // Preferred & reliable: Upload via backend NestJS Cloudinary integration
+  // 1. Try menu upload endpoint (always active on backend)
   try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${BASE}/menu/upload`, {
+      method: 'POST',
+      headers: { ...getAuthHeader() },
+      body: fd,
+    });
+    if (res.ok) {
+      const { imageUrl } = (await res.json()) as { imageUrl: string };
+      if (imageUrl) return imageUrl;
+    }
+  } catch {
+    // Continue to next fallback
+  }
+
+  // 2. Try profile upload endpoint
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
     const res = await fetch(`${BASE}/profile/picture/upload`, {
       method: 'POST',
       headers: { ...getAuthHeader() },
       body: fd,
     });
     if (res.ok) {
-      const updated = await res.json() as UserProfile;
+      const updated = (await res.json()) as UserProfile;
       if (updated.profilePic) return updated.profilePic;
-    } else {
-      const body = await res.json().catch(() => ({}));
-      const msg = body?.message;
-      if (msg) throw new Error(Array.isArray(msg) ? msg[0] : msg);
     }
-  } catch (err) {
-    if (err instanceof Error && err.message !== 'Failed to fetch') {
-      throw err;
-    }
+  } catch {
+    // Continue to next fallback
   }
 
-  // Fallback to direct client-side upload if keys are provided
+  // 3. Fallback to direct client-side upload if keys are provided
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const preset   = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
