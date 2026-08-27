@@ -406,13 +406,13 @@ function RecoCarousel({
         <Sparkles className="w-3.5 h-3.5" style={{ color: currentTheme.primary }} strokeWidth={2} />
         <h2
           className="text-[11px] font-black uppercase tracking-[0.16em]"
-          style={{ color: "rgba(255,255,255,0.55)" }}
+          style={{ color: currentTheme.subtextColor }}
         >
           Recommended For You
         </h2>
         <span
-          className="text-[8px] font-black text-black px-1.5 py-0.5 rounded-full"
-          style={{ background: currentTheme.tagGradient, color: "#ffffff" }}
+          className="text-[8px] font-black text-white px-1.5 py-0.5 rounded-full"
+          style={{ background: currentTheme.tagGradient }}
         >
           AI
         </span>
@@ -421,7 +421,7 @@ function RecoCarousel({
       {/* Context summary */}
       {recoCtx?.summary && (
         <p className="text-[10px] mb-3 flex items-center gap-1.5"
-           style={{ color: "rgba(255,255,255,0.30)" }}>
+           style={{ color: currentTheme.mutedColor }}>
           <span>{weatherEmoji}</span>
           {recoCtx.summary}
         </p>
@@ -448,11 +448,11 @@ function RecoCarousel({
             >
               {/* Card */}
               <div
-                className="relative w-full overflow-hidden flex flex-col rounded-2xl transition-all duration-300 border border-white/[0.08] hover:shadow-[0_8px_24px_rgba(0,0,0,0.60)]"
+                className="relative w-full overflow-hidden flex flex-col rounded-2xl transition-all duration-300 hover:shadow-[0_8px_24px_rgba(0,0,0,0.60)]"
                 style={{
                   background:  inCartReco ? currentTheme.cardBgActive : currentTheme.cardBg,
-                  borderColor: inCartReco ? `${currentTheme.primary}80` : undefined,
-                  boxShadow:   inCartReco ? `0 8px 24px ${currentTheme.glowColor}` : undefined,
+                  border:      `1px solid ${inCartReco ? currentTheme.primary + "80" : currentTheme.cardBorder}`,
+                  boxShadow:   inCartReco ? `0 8px 24px ${currentTheme.glowColor}` : (currentTheme.isLight ? "0 4px 16px rgba(0,0,0,0.06)" : undefined),
                 }}
               >
                 {/* Image — 4:3 landscape */}
@@ -492,7 +492,10 @@ function RecoCarousel({
 
                 {/* Body */}
                 <div className="p-3 flex flex-col gap-2">
-                  <p className="font-poppins font-bold text-[12px] leading-snug line-clamp-1 text-white/90">
+                  <p
+                    className="font-poppins font-bold text-[12px] leading-snug line-clamp-1"
+                    style={{ color: currentTheme.headingColor }}
+                  >
                     {reco.item.name}
                   </p>
 
@@ -709,11 +712,11 @@ function MenuItemCard({
     >
       {/* Card Container */}
       <div
-        className="relative w-full overflow-hidden flex flex-col h-full rounded-[22px] transition-all duration-300 border border-white/[0.08] hover:shadow-[0_12px_32px_rgba(0,0,0,0.65)] hover:-translate-y-1"
+        className="relative w-full overflow-hidden flex flex-col h-full rounded-[22px] transition-all duration-300 hover:shadow-[0_12px_32px_rgba(0,0,0,0.45)] hover:-translate-y-1"
         style={{
           background:  inCart ? currentTheme.cardBgActive : currentTheme.cardBg,
-          borderColor: inCart ? `${currentTheme.primary}80` : undefined,
-          boxShadow:   inCart ? `0 10px 30px ${currentTheme.glowColor}` : undefined,
+          border:      `1px solid ${inCart ? currentTheme.primary + "80" : currentTheme.cardBorder}`,
+          boxShadow:   inCart ? `0 10px 30px ${currentTheme.glowColor}` : (currentTheme.isLight ? "0 4px 20px rgba(0,0,0,0.06)" : undefined),
         }}
       >
         {/* ── Image Area ────────────────────────────────────── */}
@@ -728,8 +731,8 @@ function MenuItemCard({
               }`}
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-white/[0.02]">
-              <ImageIcon className="w-9 h-9 text-white/20" strokeWidth={1.5} />
+            <div className="w-full h-full flex items-center justify-center bg-black/5 dark:bg-white/[0.02]">
+              <ImageIcon className="w-9 h-9 text-slate-400/40" strokeWidth={1.5} />
             </div>
           )}
 
@@ -737,8 +740,9 @@ function MenuItemCard({
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
-              background:
-                "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.0) 40%, rgba(10,8,6,0.92) 100%)",
+              background: currentTheme.isLight
+                ? "linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, transparent 40%, rgba(0,0,0,0.40) 100%)"
+                : "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.0) 40%, rgba(10,8,6,0.92) 100%)",
             }}
           />
 
@@ -795,7 +799,10 @@ function MenuItemCard({
         <div className="flex flex-col flex-1 w-full p-3 sm:p-3.5 gap-2.5">
           {/* Title & Price Header */}
           <div className="flex-1 flex flex-col justify-between gap-1.5">
-            <h3 className="font-poppins font-bold text-[13px] sm:text-[14px] leading-snug line-clamp-2 text-white/95 transition-colors">
+            <h3
+              className="font-poppins font-bold text-[13px] sm:text-[14px] leading-snug line-clamp-2 transition-colors"
+              style={{ color: currentTheme.headingColor }}
+            >
               {item.name}
             </h3>
 
@@ -1366,7 +1373,7 @@ export default function CustomerMenuClient() {
                   src="/aura-logo.png"
                   alt="Aura"
                   className="w-full h-full object-contain"
-                  style={{ mixBlendMode: "screen" }}
+                  style={{ mixBlendMode: theme.isLight ? "normal" : "screen" }}
                 />
               </div>
             </div>
@@ -1379,7 +1386,7 @@ export default function CustomerMenuClient() {
                   style={{
                     fontSize:      "17px",
                     letterSpacing: "0.14em",
-                    color:         "rgba(255,255,255,0.95)",
+                    color:         theme.headingColor,
                   }}
                 >
                   Aura
@@ -1396,7 +1403,7 @@ export default function CustomerMenuClient() {
 
               {/* Table · nickname */}
               <div className="flex items-center gap-1.5 mt-1">
-                <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.28)", fontWeight: 500 }}>
+                <span style={{ fontSize: "10px", color: theme.mutedColor, fontWeight: 500 }}>
                   Table {session.tableNumber}
                 </span>
                 <span style={{ fontSize: "7px", color: `${theme.primary}80` }}>◆</span>
@@ -1425,10 +1432,10 @@ export default function CustomerMenuClient() {
               borderRadius: 14,
               background:   totalQty > 0
                 ? `linear-gradient(135deg, ${theme.secondary}44, ${theme.primary}33)`
-                : "rgba(255,255,255,0.05)",
+                : theme.pillBg,
               border: totalQty > 0
                 ? `1px solid ${theme.primary}80`
-                : "1px solid rgba(255,255,255,0.08)",
+                : (theme.isLight ? "1px solid rgba(0,0,0,0.08)" : "1px solid rgba(255,255,255,0.08)"),
               boxShadow: totalQty > 0 ? `0 0 20px ${theme.glowColor}` : "none",
             }}
             aria-label="Open cart"
@@ -1437,7 +1444,7 @@ export default function CustomerMenuClient() {
               style={{
                 width:  18,
                 height: 18,
-                color:  totalQty > 0 ? theme.textColor : "rgba(255,255,255,0.38)",
+                color:  totalQty > 0 ? theme.textColor : (theme.isLight ? "rgba(15,23,42,0.50)" : "rgba(255,255,255,0.38)"),
               }}
               strokeWidth={2}
             />
@@ -1546,10 +1553,10 @@ export default function CustomerMenuClient() {
                   className="relative flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-bold transition-all duration-200 active:scale-95"
                   style={{
                     borderRadius: 999,
-                    background:   active ? "transparent" : "rgba(255,255,255,0.04)",
-                    border:       active ? `1px solid ${theme.primary}66` : "1px solid rgba(255,255,255,0.06)",
-                    color:        active ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.35)",
-                    boxShadow:    active ? `0 0 18px ${theme.glowColor}, 0 2px 8px rgba(0,0,0,0.30)` : "none",
+                    background:   active ? "transparent" : theme.pillBg,
+                    border:       active ? `1px solid ${theme.primary}66` : (theme.isLight ? "1px solid rgba(0,0,0,0.06)" : "1px solid rgba(255,255,255,0.06)"),
+                    color:        active ? "#ffffff" : theme.pillColor,
+                    boxShadow:    active ? `0 0 18px ${theme.glowColor}, 0 2px 8px rgba(0,0,0,0.15)` : "none",
                   }}
                 >
                   {active && (
@@ -1558,19 +1565,19 @@ export default function CustomerMenuClient() {
                       layoutId="cat-pill"
                       style={{
                         borderRadius: 999,
-                        opacity:      0.85,
+                        opacity:      0.90,
                       }}
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
                     />
                   )}
                   <span className="relative text-[13px] leading-none">{cat.icon}</span>
-                  <span className="relative tracking-wide">{cat.label}</span>
+                  <span className="relative tracking-wide" style={{ color: active ? "#ffffff" : undefined }}>{cat.label}</span>
                   <span
                     className="relative text-[9px] font-black px-1.5 py-px min-w-[18px] text-center"
                     style={{
                       borderRadius: 999,
-                      background:   active ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.05)",
-                      color:        active ? "#ffffff" : "rgba(255,255,255,0.40)",
+                      background:   active ? "rgba(255,255,255,0.25)" : (theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.05)"),
+                      color:        active ? "#ffffff" : (theme.isLight ? "rgba(0,0,0,0.60)" : "rgba(255,255,255,0.40)"),
                     }}
                   >
                     {count}

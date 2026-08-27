@@ -204,15 +204,27 @@ export default function StoreSettingsClient() {
                           </div>
                         </div>
 
-                        {/* Selected Indicator */}
-                        {isSelected && (
-                          <div
-                            className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 text-white"
-                            style={{ background: palette.primary }}
+                        {/* Selected Indicator & Mode Badge */}
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <span
+                            className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm"
+                            style={{
+                              backgroundColor: palette.isLight ? "rgba(234,179,8,0.15)" : "rgba(15,23,42,0.60)",
+                              color:           palette.isLight ? "#d97706" : "#94a3b8",
+                              border:          palette.isLight ? "1px solid rgba(217,119,6,0.30)" : "1px solid rgba(148,163,184,0.25)",
+                            }}
                           >
-                            <CheckCircle2 className="w-4 h-4" strokeWidth={2.5} />
-                          </div>
-                        )}
+                            {palette.isLight ? "☀️ Light" : "🌙 Dark"}
+                          </span>
+                          {isSelected && (
+                            <div
+                              className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-white"
+                              style={{ background: palette.primary }}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2.5} />
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <p className={`text-[11px] leading-relaxed mb-3 ${isSelected ? "text-slate-300" : "text-slate-500 dark:text-slate-400"}`}>
@@ -221,6 +233,12 @@ export default function StoreSettingsClient() {
 
                       {/* Color Preview Swatch Bar */}
                       <div className="flex items-center gap-1.5 pt-2 border-t border-slate-200/30 dark:border-slate-700/50">
+                        {/* Background tone swatch */}
+                        <div
+                          className="w-4 h-4 rounded-md shadow-inner border border-slate-300/40 flex-shrink-0"
+                          style={{ backgroundColor: palette.bodyBg }}
+                          title={`Background: ${palette.bodyBg}`}
+                        />
                         <span
                           className="w-4 h-4 rounded-full shadow-sm ring-1 ring-white/20 flex-shrink-0"
                           style={{ backgroundColor: palette.primary }}
