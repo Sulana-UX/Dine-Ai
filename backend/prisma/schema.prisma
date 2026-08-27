@@ -148,6 +148,7 @@ model StoreSettings {
   taxRate            Decimal  @default(5) @db.Decimal(5, 2)
   expressFee         Decimal  @default(700) @db.Decimal(10, 2)
   minimumOrderAmount Decimal  @default(0) @db.Decimal(10, 2)
+  themeColor         String   @default("SUNSET_ORANGE")
   updatedAt          DateTime @updatedAt
 }
 

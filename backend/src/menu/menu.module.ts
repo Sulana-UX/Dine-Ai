@@ -9,6 +9,6 @@ import { MenuRepository } from './menu.repository';
   imports: [AuthModule],
   controllers: [MenuController],
   providers: [MenuService, MenuRepository, MenuGateway],
-  exports: [MenuService],
+  exports: [MenuService, MenuGateway],
 })
 export class MenuModule {}

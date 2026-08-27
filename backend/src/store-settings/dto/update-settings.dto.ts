@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, Min, Max } from 'class-validator';
+import { IsNumber, IsOptional, IsString, Min, Max } from 'class-validator';
 
 export class UpdateStoreSettingsDto {
   @IsOptional()
@@ -22,4 +22,8 @@ export class UpdateStoreSettingsDto {
   @IsNumber()
   @Min(0)
   minimumOrderAmount?: number;
+
+  @IsOptional()
+  @IsString()
+  themeColor?: string;
 }

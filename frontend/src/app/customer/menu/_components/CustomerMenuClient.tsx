@@ -24,6 +24,7 @@ import { GroupMembersBar } from "./GroupMembersBar";
 import { useCartStore } from "@/store/useCartStore";
 import { useGroupOrder } from "@/hooks/useGroupOrder";
 import { v4 as uuidv4 } from "uuid";
+import { getThemePalette, type ThemeKey, type ThemePalette } from "@/lib/themePalettes";
 
 // ── Category config ───────────────────────────────────────────────────────────
 
@@ -379,7 +380,7 @@ function BillPaidPopup({
 // ── RecoCarousel ──────────────────────────────────────────────────────────────
 
 function RecoCarousel({
-  recos, recoCtx, qtyFor, onAdd, onInc, onDec,
+  recos, recoCtx, qtyFor, onAdd, onInc, onDec, theme,
 }: {
   recos:   Reco[];
   recoCtx: RecoContext | null;
@@ -387,7 +388,9 @@ function RecoCarousel({
   onAdd:   (item: MenuItem) => void;
   onInc:   (id: number) => void;
   onDec:   (id: number) => void;
+  theme?:  ThemePalette;
 }) {
+  const currentTheme = theme ?? getThemePalette("SUNSET_ORANGE");
   if (recos.length === 0) return null;
 
   const weatherEmoji =
@@ -400,7 +403,7 @@ function RecoCarousel({
     <section className="px-4">
       {/* Header */}
       <div className="flex items-center gap-2 mb-2.5">
-        <Sparkles className="w-3.5 h-3.5 text-amber-500" strokeWidth={2} />
+        <Sparkles className="w-3.5 h-3.5" style={{ color: currentTheme.primary }} strokeWidth={2} />
         <h2
           className="text-[11px] font-black uppercase tracking-[0.16em]"
           style={{ color: "rgba(255,255,255,0.55)" }}
@@ -409,7 +412,7 @@ function RecoCarousel({
         </h2>
         <span
           className="text-[8px] font-black text-black px-1.5 py-0.5 rounded-full"
-          style={{ background: "linear-gradient(90deg, #d97706, #fbbf24)" }}
+          style={{ background: currentTheme.tagGradient, color: "#ffffff" }}
         >
           AI
         </span>
@@ -445,11 +448,11 @@ function RecoCarousel({
             >
               {/* Card */}
               <div
-                className={`relative w-full overflow-hidden flex flex-col rounded-2xl transition-all duration-300 ${
-                  inCartReco
-                    ? "border border-amber-500/50 shadow-[0_8px_24px_rgba(217,119,6,0.22)] bg-gradient-to-b from-[#1c140e] to-[#0d0a07]"
-                    : "border border-white/[0.08] hover:border-amber-500/35 hover:shadow-[0_8px_24px_rgba(0,0,0,0.60)] bg-gradient-to-b from-[#16120e] to-[#0a0806]"
-                }`}
+                className="relative w-full overflow-hidden flex flex-col rounded-2xl transition-all duration-300 border border-white/[0.08] hover:shadow-[0_8px_24px_rgba(0,0,0,0.60)] bg-gradient-to-b from-[#16120e] to-[#0a0806]"
+                style={{
+                  borderColor: inCartReco ? `${currentTheme.primary}80` : undefined,
+                  boxShadow:   inCartReco ? `0 8px 24px ${currentTheme.glowColor}` : undefined,
+                }}
               >
                 {/* Image — 4:3 landscape */}
                 <div className="relative overflow-hidden aspect-[4/3] rounded-t-2xl">
@@ -462,7 +465,7 @@ function RecoCarousel({
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-white/[0.02]">
-                      <ImageIcon className="w-7 h-7 text-amber-500/25" strokeWidth={1.5} />
+                      <ImageIcon className="w-7 h-7 text-white/20" strokeWidth={1.5} />
                     </div>
                   )}
 
@@ -471,7 +474,7 @@ function RecoCarousel({
                     className="absolute bottom-0 inset-x-0 px-2.5 pt-8 pb-2"
                     style={{ background: "linear-gradient(to top, rgba(0,0,0,0.90) 0%, transparent 100%)" }}
                   >
-                    <p className="text-[10px] font-medium leading-snug line-clamp-2 text-amber-200/90 drop-shadow-sm">
+                    <p className="text-[10px] font-medium leading-snug line-clamp-2 text-white/90 drop-shadow-sm">
                       {reco.reason}
                     </p>
                   </div>
@@ -493,7 +496,7 @@ function RecoCarousel({
                   </p>
 
                   <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                    <span className="font-poppins font-extrabold text-[14px] text-amber-400 tabular-nums">
+                    <span className="font-poppins font-extrabold text-[14px] tabular-nums" style={{ color: currentTheme.textColor }}>
                       {lkr(reco.item.price)}
                     </span>
 
@@ -501,20 +504,26 @@ function RecoCarousel({
                       <button
                         disabled={unavailable}
                         onClick={() => onAdd(reco.item)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-md active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150 bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-500"
+                        className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-md active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150 bg-gradient-to-r ${currentTheme.btnGradient}`}
                       >
                         <Plus className="w-3 h-3" strokeWidth={2.5} />
                         Add
                       </button>
                     ) : (
-                      <div className="flex items-center rounded-xl overflow-hidden bg-amber-500/15 border border-amber-500/35 p-0.5">
-                        <button onClick={() => onDec(reco.item.id)} className="w-6 h-6 flex items-center justify-center text-amber-300 active:scale-75 transition-transform">
+                      <div
+                        className="flex items-center rounded-xl overflow-hidden p-0.5"
+                        style={{
+                          backgroundColor: currentTheme.lightBg,
+                          border: `1px solid ${currentTheme.badgeBorder}`,
+                        }}
+                      >
+                        <button onClick={() => onDec(reco.item.id)} className="w-6 h-6 flex items-center justify-center active:scale-75 transition-transform" style={{ color: currentTheme.textColor }}>
                           <Minus className="w-3 h-3" strokeWidth={2.5} />
                         </button>
-                        <span className="font-poppins font-bold text-[12px] text-amber-200 min-w-[18px] text-center select-none tabular-nums">
+                        <span className="font-poppins font-bold text-[12px] min-w-[18px] text-center select-none tabular-nums" style={{ color: currentTheme.textColor }}>
                           {qty}
                         </span>
-                        <button onClick={() => onInc(reco.item.id)} className="w-6 h-6 flex items-center justify-center text-amber-300 active:scale-75 transition-transform">
+                        <button onClick={() => onInc(reco.item.id)} className="w-6 h-6 flex items-center justify-center active:scale-75 transition-transform" style={{ color: currentTheme.textColor }}>
                           <Plus className="w-3 h-3" strokeWidth={2.5} />
                         </button>
                       </div>
@@ -532,7 +541,8 @@ function RecoCarousel({
 
 // ── HeroBanner ────────────────────────────────────────────────────────────────
 
-function HeroBanner() {
+function HeroBanner({ theme }: { theme?: ThemePalette }) {
+  const currentTheme = theme ?? getThemePalette("SUNSET_ORANGE");
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -571,12 +581,12 @@ function HeroBanner() {
         }}
       />
 
-      {/* Gold shimmer line at top */}
+      {/* Luminous accent shimmer line at top */}
       <div
         className="absolute inset-x-0 top-0 h-px"
         style={{
           background:
-            "linear-gradient(90deg, transparent, rgba(251,191,36,0.60) 35%, rgba(251,191,36,0.85) 50%, rgba(251,191,36,0.60) 65%, transparent)",
+            `linear-gradient(90deg, transparent, ${currentTheme.primary}90 35%, ${currentTheme.accent} 50%, ${currentTheme.primary}90 65%, transparent)`,
         }}
       />
 
@@ -592,11 +602,11 @@ function HeroBanner() {
           <div
             className="px-2.5 py-0.5 rounded-full"
             style={{
-              background: "linear-gradient(90deg, rgba(120,53,15,0.90), rgba(217,119,6,0.80))",
-              border:     "1px solid rgba(251,191,36,0.30)",
+              background: currentTheme.tagGradient,
+              border:     `1px solid ${currentTheme.badgeBorder}`,
             }}
           >
-            <span className="text-[9px] font-black uppercase tracking-[0.22em] text-amber-200">
+            <span className="text-[9px] font-black uppercase tracking-[0.22em]" style={{ color: currentTheme.textColor }}>
               ✦ Chef&apos;s Selection
             </span>
           </div>
@@ -665,6 +675,7 @@ function MenuItemCard({
   onInc,
   onDec,
   onDetailOpen,
+  theme,
 }: {
   item:         MenuItem;
   qty:          number;
@@ -674,7 +685,9 @@ function MenuItemCard({
   onInc:        () => void;
   onDec:        () => void;
   onDetailOpen: () => void;
+  theme?:       ThemePalette;
 }) {
+  const currentTheme = theme ?? getThemePalette("SUNSET_ORANGE");
   const unavailable = !item.isAvailable;
   const inCart = qty > 0;
 
@@ -695,11 +708,11 @@ function MenuItemCard({
     >
       {/* Card Container */}
       <div
-        className={`relative w-full overflow-hidden flex flex-col h-full rounded-[22px] transition-all duration-300 ${
-          inCart
-            ? "border border-amber-500/50 shadow-[0_10px_30px_rgba(217,119,6,0.22)] bg-gradient-to-b from-[#1c140e] to-[#0d0a07]"
-            : "border border-white/[0.08] hover:border-amber-500/40 hover:shadow-[0_12px_32px_rgba(0,0,0,0.65)] bg-gradient-to-b from-[#16120e]/95 to-[#0a0806]/98 hover:-translate-y-1"
-        }`}
+        className="relative w-full overflow-hidden flex flex-col h-full rounded-[22px] transition-all duration-300 border border-white/[0.08] hover:shadow-[0_12px_32px_rgba(0,0,0,0.65)] bg-gradient-to-b from-[#16120e]/95 to-[#0a0806]/98 hover:-translate-y-1"
+        style={{
+          borderColor: inCart ? `${currentTheme.primary}80` : undefined,
+          boxShadow:   inCart ? `0 10px 30px ${currentTheme.glowColor}` : undefined,
+        }}
       >
         {/* ── Image Area ────────────────────────────────────── */}
         <div className="relative w-full flex-shrink-0 overflow-hidden aspect-[4/3] sm:aspect-[3/4] rounded-t-[21px]">
@@ -714,7 +727,7 @@ function MenuItemCard({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-white/[0.02]">
-              <ImageIcon className="w-9 h-9 text-amber-500/25" strokeWidth={1.5} />
+              <ImageIcon className="w-9 h-9 text-white/20" strokeWidth={1.5} />
             </div>
           )}
 
@@ -731,9 +744,12 @@ function MenuItemCard({
           <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1 pointer-events-none z-10">
             {/* AI Tag */}
             {item.aiTags[0] && !unavailable ? (
-              <div className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-600/90 to-orange-600/90 backdrop-blur-md border border-amber-300/30 shadow-md flex items-center gap-1">
-                <Sparkles className="w-2.5 h-2.5 text-amber-200" />
-                <span className="text-[8.5px] font-bold text-amber-100 uppercase tracking-wider">
+              <div
+                className={`px-2 py-0.5 rounded-full bg-gradient-to-r ${currentTheme.btnGradient} backdrop-blur-md border shadow-md flex items-center gap-1`}
+                style={{ borderColor: currentTheme.badgeBorder }}
+              >
+                <Sparkles className="w-2.5 h-2.5 text-white" />
+                <span className="text-[8.5px] font-bold text-white uppercase tracking-wider">
                   {item.aiTags[0]}
                 </span>
               </div>
@@ -743,14 +759,20 @@ function MenuItemCard({
             {!unavailable && (
               <div className="flex items-center gap-1">
                 {/* Rating Badge */}
-                <div className="px-1.5 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-amber-500/30 flex items-center gap-1 text-[9px] font-bold text-amber-300 shadow-sm">
-                  <Star className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />
+                <div
+                  className="px-1.5 py-0.5 rounded-full bg-black/65 backdrop-blur-md border flex items-center gap-1 text-[9px] font-bold shadow-sm"
+                  style={{
+                    borderColor: `${currentTheme.primary}40`,
+                    color:       currentTheme.textColor,
+                  }}
+                >
+                  <Star className="w-2.5 h-2.5" style={{ fill: currentTheme.primary, color: currentTheme.primary }} />
                   <span>{dishRating?.average ?? 4.9}</span>
                 </div>
 
                 {/* Prep Time Pill */}
                 <div className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 flex items-center gap-1 text-[9.5px] font-medium text-white/85 shadow-sm">
-                  <Clock className="w-2.5 h-2.5 text-amber-400" strokeWidth={2} />
+                  <Clock className="w-2.5 h-2.5 text-white/70" strokeWidth={2} />
                   <span>{item.estimatedPrepTime}m</span>
                 </div>
               </div>
@@ -771,12 +793,18 @@ function MenuItemCard({
         <div className="flex flex-col flex-1 w-full p-3 sm:p-3.5 gap-2.5">
           {/* Title & Price Header */}
           <div className="flex-1 flex flex-col justify-between gap-1.5">
-            <h3 className="font-poppins font-bold text-[13px] sm:text-[14px] leading-snug line-clamp-2 text-white/95 group-hover:text-amber-200 transition-colors">
+            <h3 className="font-poppins font-bold text-[13px] sm:text-[14px] leading-snug line-clamp-2 text-white/95 transition-colors">
               {item.name}
             </h3>
 
             <div className="flex items-baseline justify-between mt-auto pt-1">
-              <span className="font-poppins font-extrabold text-[15px] sm:text-[16px] text-amber-400 tracking-tight tabular-nums drop-shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
+              <span
+                className="font-poppins font-extrabold text-[15px] sm:text-[16px] tracking-tight tabular-nums"
+                style={{
+                  color:  currentTheme.textColor,
+                  filter: `drop-shadow(0 2px 8px ${currentTheme.glowColor})`,
+                }}
+              >
                 {lkr(item.price)}
               </span>
             </div>
@@ -788,26 +816,34 @@ function MenuItemCard({
               <button
                 disabled={unavailable}
                 onClick={() => onAddQty(1)}
-                className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-[11px] sm:text-[12px] font-bold tracking-wide text-white transition-all duration-200 active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed shadow-md bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 hover:from-amber-500 hover:to-orange-500 hover:shadow-orange-500/25"
+                className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-[11px] sm:text-[12px] font-bold tracking-wide text-white transition-all duration-200 active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed shadow-md bg-gradient-to-r ${currentTheme.btnGradient}`}
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
                 <span>Add</span>
               </button>
             ) : (
-              <div className="flex items-center rounded-xl overflow-hidden bg-amber-500/15 border border-amber-500/40 p-0.5 shadow-sm">
+              <div
+                className="flex items-center rounded-xl overflow-hidden p-0.5 shadow-sm"
+                style={{
+                  backgroundColor: currentTheme.lightBg,
+                  border:          `1px solid ${currentTheme.badgeBorder}`,
+                }}
+              >
                 <button
                   onClick={onDec}
-                  className="flex-1 py-1.5 flex items-center justify-center text-amber-300 hover:text-white hover:bg-amber-500/30 rounded-lg active:scale-90 transition-all"
+                  className="flex-1 py-1.5 flex items-center justify-center hover:text-white rounded-lg active:scale-90 transition-all"
+                  style={{ color: currentTheme.textColor }}
                   aria-label="Decrease"
                 >
                   <Minus className="w-3.5 h-3.5" strokeWidth={2.5} />
                 </button>
-                <span className="font-poppins font-extrabold text-[13px] sm:text-[14px] px-2.5 select-none text-amber-200 tabular-nums">
+                <span className="font-poppins font-extrabold text-[13px] sm:text-[14px] px-2.5 select-none tabular-nums" style={{ color: currentTheme.textColor }}>
                   {qty}
                 </span>
                 <button
                   onClick={onInc}
-                  className="flex-1 py-1.5 flex items-center justify-center text-amber-300 hover:text-white hover:bg-amber-500/30 rounded-lg active:scale-90 transition-all"
+                  className="flex-1 py-1.5 flex items-center justify-center hover:text-white rounded-lg active:scale-90 transition-all"
+                  style={{ color: currentTheme.textColor }}
                   aria-label="Increase"
                 >
                   <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
@@ -824,29 +860,30 @@ function MenuItemCard({
 // ── UpsellStrip ───────────────────────────────────────────────────────────────
 
 function UpsellStrip({
-  suggestions,
-  menuItems,
-  onAdd,
-  onDismiss,
+  suggestions, menuItems, onAdd, onDismiss, theme,
 }: {
   suggestions: { id: number; reason: string }[];
   menuItems:   MenuItem[];
   onAdd:       (item: MenuItem) => void;
   onDismiss:   () => void;
+  theme?:      ThemePalette;
 }) {
-  const resolved = suggestions
-    .map((s) => ({ ...s, item: menuItems.find((i) => i.id === s.id) }))
-    .filter((s): s is typeof s & { item: MenuItem } => !!s.item);
+  const currentTheme = theme ?? getThemePalette("SUNSET_ORANGE");
+  const resolved = useMemo(
+    () => resolveRecos(suggestions, menuItems),
+    [suggestions, menuItems],
+  );
 
   if (resolved.length === 0) return null;
 
   return (
     <motion.div
-      className="fixed bottom-0 inset-x-0 z-40"
-      initial={{ y: 120, opacity: 0 }}
-      animate={{ y: 0,   opacity: 1 }}
-      exit={{    y: 120, opacity: 0 }}
-      transition={{ type: "spring", stiffness: 400, damping: 38 }}
+      key="upsell-strip"
+      className="fixed inset-x-0 bottom-24 z-30 pointer-events-none font-poppins"
+      initial={{ opacity: 0, y: 40, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0,  scale: 1 }}
+      exit={{    opacity: 0, y: 32, scale: 0.95 }}
+      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* Upward shadow so it floats over the menu */}
       <div
@@ -854,28 +891,28 @@ function UpsellStrip({
         style={{ background: "linear-gradient(to top, rgba(4,3,2,0.97) 0%, transparent 100%)" }}
       />
 
-      <div className="relative px-4 pb-6 max-w-lg mx-auto">
+      <div className="relative px-4 pb-6 max-w-lg mx-auto pointer-events-auto">
         <div
           className="rounded-2xl overflow-hidden"
           style={{
             background:     "rgba(18,12,5,0.98)",
-            border:         "1px solid rgba(217,119,6,0.25)",
+            border:         `1px solid ${currentTheme.badgeBorder}`,
             backdropFilter: "blur(20px)",
-            boxShadow:      "0 -8px 40px rgba(0,0,0,0.60), 0 0 0 1px rgba(180,83,9,0.08)",
+            boxShadow:      `0 -8px 40px rgba(0,0,0,0.60), 0 0 20px ${currentTheme.glowColor}`,
           }}
         >
           {/* Header */}
           <div className="flex items-center gap-2 px-4 pt-3 pb-2.5">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" strokeWidth={2} />
+            <Sparkles className="w-3.5 h-3.5" style={{ color: currentTheme.primary }} strokeWidth={2} />
             <span
               className="text-[10px] font-black uppercase tracking-[0.18em]"
-              style={{ color: "rgba(251,191,36,0.65)" }}
+              style={{ color: currentTheme.textColor }}
             >
               Pairs well with your order
             </span>
             <span
-              className="text-[7px] font-black text-black px-1.5 py-0.5 rounded-full"
-              style={{ background: "linear-gradient(90deg, #d97706, #fbbf24)" }}
+              className="text-[7px] font-black text-white px-1.5 py-0.5 rounded-full"
+              style={{ background: currentTheme.tagGradient }}
             >
               AI
             </span>
@@ -917,7 +954,7 @@ function UpsellStrip({
                       className="w-full h-full flex items-center justify-center"
                       style={{ background: "rgba(255,255,255,0.03)" }}
                     >
-                      <ImageIcon className="w-4 h-4" style={{ color: "rgba(217,119,6,0.22)" }} strokeWidth={1.5} />
+                      <ImageIcon className="w-4 h-4 text-white/20" strokeWidth={1.5} />
                     </div>
                   )}
                 </div>
@@ -982,6 +1019,9 @@ export default function CustomerMenuClient() {
 
   const [callCooldown, setCallCooldown] = useState(false);
 
+  const [themeKey,     setThemeKey]     = useState<ThemeKey>("SUNSET_ORANGE");
+  const theme = useMemo(() => getThemePalette(themeKey), [themeKey]);
+
   const [items,        setItems]        = useState<MenuItem[]>([]);
   const [loading,      setLoading]      = useState(true);
   const [activeTab,    setActiveTab]    = useState<CatKey>("ALL");
@@ -1019,6 +1059,16 @@ export default function CustomerMenuClient() {
       .then((res) => (res.ok ? res.json() : {}))
       .then((data) => setItemRatings(data))
       .catch(() => {});
+
+    // Fetch restaurant active theme
+    fetch("/api/v1/store-settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.themeColor) {
+          setThemeKey(data.themeColor as ThemeKey);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Redirect to scan if no session
@@ -1044,7 +1094,7 @@ export default function CustomerMenuClient() {
     }
   }, [session?.sessionId, resetOrder, setSessionId]);
 
-  // Real-time sync — listen for manager mutations and expose socket for orders
+  // Real-time sync — listen for manager mutations, theme changes, and expose socket for orders
   useEffect(() => {
     const wsUrl = getWsUrl();
     const socket = io(`${wsUrl}/menu`, { transports: ["polling", "websocket"], withCredentials: true });
@@ -1063,6 +1113,12 @@ export default function CustomerMenuClient() {
         // UPDATED | AVAILABILITY_CHANGED
         return prev.map((i) => i.id === item.id ? item : i);
       });
+    });
+
+    socket.on("theme_updated", (payload: { themeColor?: string }) => {
+      if (payload?.themeColor) {
+        setThemeKey(payload.themeColor as ThemeKey);
+      }
     });
 
     return () => {
@@ -1353,12 +1409,12 @@ export default function CustomerMenuClient() {
               height:       44,
               borderRadius: 14,
               background:   totalQty > 0
-                ? "linear-gradient(135deg, rgba(146,64,14,0.28), rgba(217,119,6,0.18))"
+                ? `linear-gradient(135deg, ${theme.secondary}44, ${theme.primary}33)`
                 : "rgba(255,255,255,0.05)",
               border: totalQty > 0
-                ? "1px solid rgba(217,119,6,0.50)"
+                ? `1px solid ${theme.primary}80`
                 : "1px solid rgba(255,255,255,0.08)",
-              boxShadow: totalQty > 0 ? "0 0 20px rgba(180,83,9,0.30)" : "none",
+              boxShadow: totalQty > 0 ? `0 0 20px ${theme.glowColor}` : "none",
             }}
             aria-label="Open cart"
           >
@@ -1366,16 +1422,16 @@ export default function CustomerMenuClient() {
               style={{
                 width:  18,
                 height: 18,
-                color:  totalQty > 0 ? "rgba(251,191,36,0.95)" : "rgba(255,255,255,0.38)",
+                color:  totalQty > 0 ? theme.textColor : "rgba(255,255,255,0.38)",
               }}
               strokeWidth={2}
             />
             {totalQty > 0 && (
               <span
-                className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[10px] font-black flex items-center justify-center text-white leading-none"
+                className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[10px] font-black flex items-center justify-center text-white leading-none shadow-md"
                 style={{
-                  background: "linear-gradient(135deg, #92400e, #d97706)",
-                  boxShadow:  "0 2px 8px rgba(180,83,9,0.55)",
+                  background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+                  boxShadow:  `0 2px 8px ${theme.glowColor}`,
                 }}
               >
                 {totalQty > 99 ? "99+" : totalQty}
@@ -1384,12 +1440,12 @@ export default function CustomerMenuClient() {
           </button>
         </div>
 
-        {/* Gold gradient bottom rule */}
+        {/* Luminous gradient bottom rule */}
         <div
           className="absolute bottom-0 inset-x-0 h-px"
           style={{
             background:
-              "linear-gradient(90deg, transparent 0%, rgba(217,119,6,0.30) 15%, rgba(251,191,36,0.60) 50%, rgba(217,119,6,0.30) 85%, transparent 100%)",
+              `linear-gradient(90deg, transparent 0%, ${theme.primary}50 20%, ${theme.accent} 50%, ${theme.primary}50 80%, transparent 100%)`,
           }}
         />
       </header>
@@ -1403,7 +1459,7 @@ export default function CustomerMenuClient() {
 
         {/* ── Hero Banner ────────────────────────────────────────────────── */}
         <div className="px-3 sm:px-4">
-          <HeroBanner />
+          <HeroBanner theme={theme} />
         </div>
 
         {/* ── AI Recommendations ─────────────────────────────────────────── */}
@@ -1412,9 +1468,9 @@ export default function CustomerMenuClient() {
             // Skeleton while Gemini thinks
             <section className="px-4">
               <div className="flex items-center gap-2 mb-2.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500/40 animate-pulse" strokeWidth={2} />
+                <Sparkles className="w-3.5 h-3.5 animate-pulse" style={{ color: `${theme.primary}66` }} strokeWidth={2} />
                 <div className="h-2.5 w-36 rounded-full bg-white/10 animate-pulse" />
-                <div className="h-4 w-5 rounded-full bg-amber-500/20 animate-pulse" />
+                <div className="h-4 w-5 rounded-full animate-pulse" style={{ background: `${theme.primary}33` }} />
               </div>
               <div
                 className="flex gap-2.5 overflow-x-auto pb-1 -mx-4 px-4"
@@ -1446,6 +1502,7 @@ export default function CustomerMenuClient() {
                 if (item) addGroupItem(item, 1);
               }}
               onDec={(id) => decrementGroupItem(id)}
+              theme={theme}
             />
           )
         )}
@@ -1475,18 +1532,18 @@ export default function CustomerMenuClient() {
                   style={{
                     borderRadius: 999,
                     background:   active ? "transparent" : "rgba(255,255,255,0.04)",
-                    border:       active ? "1px solid rgba(217,119,6,0.40)" : "1px solid rgba(255,255,255,0.06)",
+                    border:       active ? `1px solid ${theme.primary}66` : "1px solid rgba(255,255,255,0.06)",
                     color:        active ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.35)",
-                    boxShadow:    active ? "0 0 18px rgba(180,83,9,0.28), 0 2px 8px rgba(0,0,0,0.30)" : "none",
+                    boxShadow:    active ? `0 0 18px ${theme.glowColor}, 0 2px 8px rgba(0,0,0,0.30)` : "none",
                   }}
                 >
                   {active && (
                     <motion.div
-                      className="absolute inset-0"
+                      className={`absolute inset-0 bg-gradient-to-r ${theme.activePill}`}
                       layoutId="cat-pill"
                       style={{
                         borderRadius: 999,
-                        background:   "linear-gradient(135deg, rgba(120,53,15,0.60), rgba(180,83,9,0.45))",
+                        opacity:      0.85,
                       }}
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
                     />
@@ -1497,8 +1554,8 @@ export default function CustomerMenuClient() {
                     className="relative text-[9px] font-black px-1.5 py-px min-w-[18px] text-center"
                     style={{
                       borderRadius: 999,
-                      background:   active ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.05)",
-                      color:        active ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.22)",
+                      background:   active ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.05)",
+                      color:        active ? "#ffffff" : "rgba(255,255,255,0.40)",
                     }}
                   >
                     {count}
@@ -1513,7 +1570,7 @@ export default function CustomerMenuClient() {
         <div className="px-3 sm:px-4 md:px-6 pb-4">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-24 gap-3">
-              <Loader2 className="w-9 h-9 text-amber-500 animate-spin" strokeWidth={2} />
+              <Loader2 className="w-9 h-9 animate-spin" style={{ color: theme.primary }} strokeWidth={2} />
               <p className="text-[13px] font-medium" style={{ color: "rgba(255,255,255,0.30)" }}>
                 Loading menu…
               </p>
@@ -1550,6 +1607,7 @@ export default function CustomerMenuClient() {
                     onInc={() => addGroupItem(item, 1)}
                     onDec={() => decrementGroupItem(item.id)}
                     onDetailOpen={() => setSelectedItem(item)}
+                    theme={theme}
                   />
                 ))}
               </AnimatePresence>
@@ -1588,9 +1646,6 @@ export default function CustomerMenuClient() {
         }}
         groupOrderingBy={groupOrderingBy}
         onTablePaidByOther={(payerNickname) => {
-          // If the cart's already open, the payer's payment already flipped
-          // orderStatus to "paid" and PaidScreen (with its own Download button)
-          // is already visible — a prompt on top of it would be redundant.
           if (!cartOpen) setBillPaidPrompt({ payerNickname });
         }}
         autoDownloadReceipt={autoDownloadReceipt}
@@ -1660,6 +1715,7 @@ export default function CustomerMenuClient() {
             menuItems={items}
             onAdd={(item) => { addGroupItem(item, 1); setUpsellVisible(false); }}
             onDismiss={() => setUpsellVisible(false)}
+            theme={theme}
           />
         )}
       </AnimatePresence>
@@ -1675,6 +1731,7 @@ export default function CustomerMenuClient() {
               setNotes(item.id, notes);
               setSelectedItem(null);
             }}
+            theme={theme}
           />
         )}
       </AnimatePresence>
@@ -1699,10 +1756,10 @@ export default function CustomerMenuClient() {
             : "linear-gradient(135deg, rgba(30,22,14,0.96), rgba(16,12,8,0.98))",
           border: callCooldown
             ? "1px solid rgba(52,211,153,0.50)"
-            : "1px solid rgba(245,158,11,0.40)",
+            : `1px solid ${theme.primary}66`,
           boxShadow: callCooldown
             ? "0 0 25px rgba(16,185,129,0.35), 0 10px 30px rgba(0,0,0,0.6)"
-            : "0 0 25px rgba(245,158,11,0.20), 0 10px 30px rgba(0,0,0,0.6)",
+            : `0 0 25px ${theme.glowColor}, 0 10px 30px rgba(0,0,0,0.6)`,
         }}
         aria-label="Call waiter"
       >
@@ -1711,14 +1768,14 @@ export default function CustomerMenuClient() {
           style={{
             background: callCooldown
               ? "rgba(16,185,129,0.25)"
-              : "linear-gradient(135deg, #d97706, #f59e0b)",
+              : `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
           }}
         >
           <BellRing
             className={`w-3.5 h-3.5 ${
               callCooldown
                 ? "text-emerald-200 animate-bounce"
-                : "text-slate-950"
+                : "text-white"
             }`}
             strokeWidth={2.5}
           />
@@ -1727,8 +1784,11 @@ export default function CustomerMenuClient() {
           className={
             callCooldown
               ? "text-emerald-100 font-semibold"
-              : "text-amber-100 font-bold"
+              : "font-bold"
           }
+          style={{
+            color: callCooldown ? undefined : theme.textColor,
+          }}
         >
           {callCooldown ? "Waiter Alerted" : "Call Waiter"}
         </span>

@@ -7,6 +7,7 @@ import {
   AlertTriangle, ImageIcon, MessageSquare, Star,
 } from "lucide-react";
 import type { MenuItem, MenuCategory } from "@/types";
+import { type ThemePalette, getThemePalette } from "@/lib/themePalettes";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -43,7 +44,7 @@ function dietaryBadges(aiTags: string[]): { emoji: string; label: string; bg: st
   if (/gluten.free/.test(t))
     out.push({ emoji: "🌾", label: "Gluten-Free", bg: "rgba(251,191,36,0.14)"  });
   if (/\bvegan\b/.test(t) || /dairy.free/.test(t))
-    out.push({ emoji: "🥛", label: "Dairy-Free",  bg: "rgba(147,197,253,0.14)" });
+    out.push({ emoji: "🌱", label: "Vegan",        bg: "rgba(16,185,129,0.14)"  });
   return out;
 }
 
@@ -68,9 +69,11 @@ interface Props {
   rating?: { average: number; count: number };
   onClose: () => void;
   onAdd:   (item: MenuItem, qty: number, notes?: string) => void;
+  theme?:  ThemePalette;
 }
 
-export default function MenuItemDetailModal({ item, rating, onClose, onAdd }: Props) {
+export default function MenuItemDetailModal({ item, rating, onClose, onAdd, theme }: Props) {
+  const currentTheme = theme ?? getThemePalette("SUNSET_ORANGE");
   const [qty,  setQty]  = useState(1);
   const [note, setNote] = useState("");
 
@@ -114,9 +117,9 @@ export default function MenuItemDetailModal({ item, rating, onClose, onAdd }: Pr
         initial={{ opacity: 0, scale: 0.88, y: "-48%" }}
         animate={{ opacity: 1, scale: 1,    y: "-50%" }}
         exit={{    opacity: 0, scale: 0.88, y: "-48%" }}
-        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+        transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
       >
-        {/* Gold top rule */}
+        {/* Top luminous accent rule */}
         <div
           className="absolute top-0 inset-x-0 h-px z-10 pointer-events-none"
           style={{
@@ -213,15 +216,28 @@ export default function MenuItemDetailModal({ item, rating, onClose, onAdd }: Pr
               >
                 {item.name}
               </h2>
-              <span className="text-[20px] font-black text-amber-400 flex-shrink-0 mt-0.5 tabular-nums">
+              <span
+                className="text-[20px] font-black flex-shrink-0 mt-0.5 tabular-nums"
+                style={{ color: currentTheme.textColor }}
+              >
                 {lkr(item.price)}
               </span>
             </div>
 
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               {/* Star Rating Badge */}
-              <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold shadow-sm">
-                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+              <div
+                className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow-sm"
+                style={{
+                  backgroundColor: currentTheme.lightBg,
+                  border: `1px solid ${currentTheme.badgeBorder}`,
+                  color: currentTheme.textColor,
+                }}
+              >
+                <Star
+                  className="w-3 h-3"
+                  style={{ fill: currentTheme.primary, color: currentTheme.primary }}
+                />
                 <span>{rating?.average ?? 4.9}</span>
                 <span className="text-white/40 text-[10px] font-normal">
                   ({rating?.count ?? 32} reviews)
@@ -400,9 +416,9 @@ export default function MenuItemDetailModal({ item, rating, onClose, onAdd }: Pr
               className="flex-1 h-11 rounded-2xl flex items-center justify-center gap-2 text-[14px] font-black text-white"
               style={{
                 background: item.isAvailable
-                  ? "linear-gradient(135deg, #78350f 0%, #b45309 55%, #d97706 100%)"
+                  ? `linear-gradient(135deg, ${currentTheme.secondary}, ${currentTheme.primary})`
                   : "rgba(255,255,255,0.08)",
-                boxShadow:  item.isAvailable ? "0 6px 28px rgba(180,83,9,0.45)" : "none",
+                boxShadow:  item.isAvailable ? `0 6px 28px ${currentTheme.glowColor}` : "none",
                 opacity:    item.isAvailable ? 1 : 0.38,
               }}
               disabled={!item.isAvailable}

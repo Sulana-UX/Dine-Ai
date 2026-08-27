@@ -28,4 +28,9 @@ export class MenuGateway {
     const payload: MenuUpdatedPayload = { action, item };
     this.server.emit('menu_updated', payload);
   }
+
+  /** Broadcast theme accent update to every connected customer screen in real time. */
+  emitTheme(themeColor: string): void {
+    this.server?.emit('theme_updated', { themeColor });
+  }
 }
