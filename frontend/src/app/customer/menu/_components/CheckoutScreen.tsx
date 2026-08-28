@@ -760,14 +760,29 @@ export function PaidScreen({
         allowTaint: true,
         backgroundColor: "#ffffff",
         logging: false,
-        width: 794,
-        height: billHeight,
-        windowWidth: 794,
-        windowHeight: billHeight,
-        x: 0,
-        y: 0,
-        scrollX: 0,
-        scrollY: 0,
+        windowWidth: 1200,
+        windowHeight: 1800,
+        onclone: (clonedDoc) => {
+          const root = clonedDoc.getElementById("dineai-print-bill-root");
+          if (root) {
+            root.style.position = "static";
+            root.style.left = "0";
+            root.style.top = "0";
+            root.style.width = "794px";
+            root.style.minWidth = "794px";
+            root.style.maxWidth = "794px";
+            root.style.overflow = "visible";
+          }
+          const bill = clonedDoc.getElementById("dineai-print-bill");
+          if (bill) {
+            bill.style.position = "static";
+            bill.style.width = "794px";
+            bill.style.minWidth = "794px";
+            bill.style.maxWidth = "794px";
+            bill.style.boxSizing = "border-box";
+            bill.style.display = "block";
+          }
+        },
       });
 
       // Export as official A4 PDF using jsPDF preserving exact proportions
