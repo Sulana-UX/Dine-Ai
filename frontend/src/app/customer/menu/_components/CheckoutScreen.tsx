@@ -188,6 +188,7 @@ export default function CheckoutScreen({
   settings,
   isGroupOrder,
   memberCount = 1,
+  splitType: controlledSplitType,
   onSplitTypeChange,
   theme: customTheme,
 }: {
@@ -205,15 +206,12 @@ export default function CheckoutScreen({
   settings: StoreSettings;
   isGroupOrder: boolean;
   memberCount?: number;
+  splitType?: SplitType;
   onSplitTypeChange?: (v: SplitType) => void;
   theme?: ThemePalette;
 }) {
   const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
   const [method, setMethod] = useState<PaymentMethod>("COUNTER");
-  const [splitType, setSplitTypeState] = useState<SplitType>("FULL");
-  function setSplitType(v: SplitType) { setSplitTypeState(v); onSplitTypeChange?.(v); }
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // Detect express from orderItems if the prop isn't available
   const expressActive = isExpress || orderItems.some((i) => i.isExpress);
@@ -240,6 +238,37 @@ export default function CheckoutScreen({
   const remainingMemberCount = Math.max(1, guestBills.length - paidMemberCount);
   const remainingGrandTotal = Math.max(0, grandTotal - alreadyPaid);
   const hasAlreadyPaid = alreadyPaid > 0;
+
+  const myBillIsPaid = paidBills.some((b) => b.nickname === guestNickname);
+  const defaultSplit: SplitType =
+    controlledSplitType ?? (isGroupOrder && hasAlreadyPaid && !myBillIsPaid ? "ITEMIZED" : "FULL");
+
+  const [splitType, setSplitTypeState] = useState<SplitType>(defaultSplit);
+  function setSplitType(v: SplitType) {
+    setSplitTypeState(v);
+    onSplitTypeChange?.(v);
+  }
+
+  useEffect(() => {
+    if (defaultSplit !== "FULL") {
+      onSplitTypeChange?.(defaultSplit);
+    }
+  }, []);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const matchedOis = useMemo(() => {
+    const remaining = [...orderItems];
+    return confirmedEntries.map(({ item, addedBy }) => {
+      const byNick = remaining.findIndex(
+        (o) => o.menuItemId === item.id &&
+                (!addedBy || !o.guestNickname || o.guestNickname === addedBy),
+      );
+      const idx = byNick !== -1 ? byNick : remaining.findIndex((o) => o.menuItemId === item.id);
+      return idx !== -1 ? remaining.splice(idx, 1)[0] : undefined;
+    });
+  }, [confirmedEntries, orderItems]);
 
   const amountDue =
     isGroupOrder && splitType === "ITEMIZED" ? (myBill?.total ?? remainingGrandTotal)
@@ -379,28 +408,44 @@ export default function CheckoutScreen({
           <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.mutedColor }}>
             Bill Summary
           </p>
-          {confirmedEntries.map((e, i) => (
-            <div key={i} className="flex items-center justify-between gap-2">
-              <span className="text-[12px]" style={{ color: theme.subtextColor }}>
-                {e.qty}× {e.item.name}
-                {e.addedBy && (
-                  <span
-                    className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{
-                      background: theme.lightBg,
-                      color: theme.textColor,
-                      border: `1px solid ${theme.primary}30`,
-                    }}
-                  >
-                    {e.addedBy}
+          {confirmedEntries.map((e, i) => {
+            const oi = matchedOis[i];
+            const isItemPaid = oi?.isPaid === true;
+            return (
+              <div key={i} className={`flex items-center justify-between gap-2 py-0.5 ${isItemPaid ? "opacity-60" : ""}`}>
+                <span className="text-[12px] flex items-center gap-1.5 flex-wrap" style={{ color: isItemPaid ? "rgba(134,239,172,0.85)" : theme.subtextColor }}>
+                  <span className={isItemPaid ? "line-through decoration-emerald-500/50" : ""}>
+                    {e.qty}× {e.item.name}
                   </span>
-                )}
-              </span>
-              <span className="text-[12px] font-semibold tabular-nums flex-shrink-0" style={{ color: theme.textColor }}>
-                {lkr(e.item.price * e.qty)}
-              </span>
-            </div>
-          ))}
+                  {e.addedBy && (
+                    <span
+                      className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                      style={{
+                        background: isItemPaid ? "rgba(34,197,94,0.12)" : theme.lightBg,
+                        color: isItemPaid ? "#4ADE80" : theme.textColor,
+                        border: `1px solid ${isItemPaid ? "rgba(34,197,94,0.3)" : `${theme.primary}30`}`,
+                      }}
+                    >
+                      {e.addedBy}
+                    </span>
+                  )}
+                  {isItemPaid && (
+                    <span
+                      className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                    >
+                      PAID ✓
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`text-[12px] font-semibold tabular-nums flex-shrink-0 ${isItemPaid ? "line-through text-emerald-400/70" : ""}`}
+                  style={{ color: isItemPaid ? undefined : theme.textColor }}
+                >
+                  {lkr(e.item.price * e.qty)}
+                </span>
+              </div>
+            );
+          })}
           <div style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)"}`, paddingTop: 8, marginTop: 4 }} className="space-y-1.5">
             <div className="flex justify-between text-[11px]" style={{ color: theme.mutedColor }}>
               <span>Subtotal</span><span>{lkr(totalSubtotal)}</span>
@@ -424,13 +469,13 @@ export default function CheckoutScreen({
               </div>
             )}
             {hasAlreadyPaid && (
-              <div className="flex justify-between text-[12px] pt-1" style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}`, color: "rgba(134,239,172,0.80)" }}>
-                <span>Already paid</span>
+              <div className="flex justify-between text-[12px] pt-1 font-semibold" style={{ borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)"}`, color: "#4ADE80" }}>
+                <span>Already paid ({paidBills.map(b => b.nickname).join(", ")})</span>
                 <span>−{lkr(alreadyPaid)}</span>
               </div>
             )}
             <div className="flex justify-between text-[14px] font-black pt-1" style={{ color: theme.headingColor, borderTop: `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.07)"}` }}>
-              <span>{hasAlreadyPaid ? "Remaining" : "Total"}</span>
+              <span>{hasAlreadyPaid ? "Remaining Balance" : "Total"}</span>
               <span style={{ color: theme.textColor }}>{lkr(hasAlreadyPaid ? remainingGrandTotal : grandTotal)}</span>
             </div>
           </div>
@@ -448,7 +493,7 @@ export default function CheckoutScreen({
               style={{ background: theme.pillBg, border: `1px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}` }}
             >
               {([
-                { value: "FULL" as const, label: "Full Bill" },
+                { value: "FULL" as const, label: hasAlreadyPaid ? "Remaining Bill" : "Full Bill" },
                 { value: "ITEMIZED" as const, label: "My Part" },
                 { value: "PROPORTIONAL" as const, label: "Split ÷" },
               ]).map((opt) => (
@@ -478,53 +523,81 @@ export default function CheckoutScreen({
                   transition={{ duration: 0.2 }}
                   className="overflow-hidden space-y-2"
                 >
-                  {guestBills.map((bill) => (
-                    <div
-                      key={bill.nickname}
-                      className="rounded-2xl p-3.5 space-y-1"
-                      style={{
-                        background: bill.nickname === guestNickname
-                          ? theme.lightBg
-                          : (theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)"),
-                        border: bill.nickname === guestNickname
-                          ? `1px solid ${theme.primary}35`
-                          : `1px solid ${theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}`,
-                      }}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className="text-[12px] font-black"
-                          style={{ color: bill.nickname === guestNickname ? theme.textColor : theme.headingColor }}
-                        >
-                          {bill.nickname}{bill.nickname === guestNickname ? " (You)" : ""}
-                        </span>
-                        <span className="text-[13px] font-black" style={{ color: theme.textColor }}>{lkr(bill.total)}</span>
+                  {guestBills.map((bill) => {
+                    const isThisBillPaid = paidBills.some((pb) => pb.nickname === bill.nickname);
+                    const isMe = bill.nickname === guestNickname;
+                    return (
+                      <div
+                        key={bill.nickname}
+                        className="rounded-2xl p-3.5 space-y-1 transition-all"
+                        style={{
+                          background: isThisBillPaid
+                            ? (theme.isLight ? "rgba(34,197,94,0.06)" : "rgba(34,197,94,0.08)")
+                            : isMe
+                              ? theme.lightBg
+                              : (theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)"),
+                          border: isThisBillPaid
+                            ? "1px solid rgba(34,197,94,0.30)"
+                            : isMe
+                              ? `1px solid ${theme.primary}35`
+                              : `1px solid ${theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}`,
+                          opacity: isThisBillPaid && !isMe ? 0.75 : 1,
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="text-[12px] font-black"
+                              style={{ color: isThisBillPaid ? "rgba(134,239,172,0.95)" : isMe ? theme.textColor : theme.headingColor }}
+                            >
+                              {bill.nickname}{isMe ? " (You)" : ""}
+                            </span>
+                            {isThisBillPaid && (
+                              <span
+                                className="text-[9px] font-black px-1.5 py-0.5 rounded-full"
+                                style={{
+                                  background: "rgba(34,197,94,0.15)",
+                                  color: "#4ADE80",
+                                  border: "1px solid rgba(34,197,94,0.35)",
+                                }}
+                              >
+                                PAID ✓
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className="text-[13px] font-black"
+                            style={{ color: isThisBillPaid ? "rgba(134,239,172,0.95)" : theme.textColor }}
+                          >
+                            {lkr(bill.total)}
+                          </span>
+                        </div>
+                        <div className="space-y-0.5">
+                          {bill.entries.map((e, i) => (
+                            <div key={i} className="flex justify-between text-[11px]" style={{ color: isThisBillPaid ? "rgba(134,239,172,0.70)" : theme.mutedColor }}>
+                              <span>{e.qty}× {e.item.name}</span>
+                              <span>{lkr(e.item.price * e.qty)}</span>
+                            </div>
+                          ))}
+                          {bill.serviceCharge > 0 && (
+                            <div className="flex justify-between text-[10px]" style={{ color: isThisBillPaid ? "rgba(134,239,172,0.70)" : theme.mutedColor }}>
+                              <span>Service charge</span><span>{lkr(bill.serviceCharge)}</span>
+                            </div>
+                          )}
+                          {bill.tax > 0 && (
+                            <div className="flex justify-between text-[10px]" style={{ color: isThisBillPaid ? "rgba(134,239,172,0.70)" : theme.mutedColor }}>
+                              <span>Tax</span><span>{lkr(bill.tax)}</span>
+                            </div>
+                          )}
+                          {bill.expressFee > 0 && (
+                            <div className="flex justify-between text-[10px]" style={{ color: isThisBillPaid ? "rgba(134,239,172,0.85)" : theme.textColor }}>
+                              <span>Express (share)</span><span>+{lkr(bill.expressFee)}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div className="space-y-0.5">
-                        {bill.entries.map((e, i) => (
-                          <div key={i} className="flex justify-between text-[11px]" style={{ color: theme.mutedColor }}>
-                            <span>{e.qty}× {e.item.name}</span>
-                            <span>{lkr(e.item.price * e.qty)}</span>
-                          </div>
-                        ))}
-                        {bill.serviceCharge > 0 && (
-                          <div className="flex justify-between text-[10px]" style={{ color: theme.mutedColor }}>
-                            <span>Service charge</span><span>{lkr(bill.serviceCharge)}</span>
-                          </div>
-                        )}
-                        {bill.tax > 0 && (
-                          <div className="flex justify-between text-[10px]" style={{ color: theme.mutedColor }}>
-                            <span>Tax</span><span>{lkr(bill.tax)}</span>
-                          </div>
-                        )}
-                        {bill.expressFee > 0 && (
-                          <div className="flex justify-between text-[10px]" style={{ color: theme.textColor }}>
-                            <span>Express (share)</span><span>+{lkr(bill.expressFee)}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   <p className="text-[10px] text-center" style={{ color: theme.mutedColor }}>
                     You&apos;re paying your share only
                   </p>
@@ -699,6 +772,7 @@ export function PaidScreen({
   orderId,
   tableNumber,
   confirmedEntries,
+  orderItems = [],
   settings,
   isExpress,
   guestNickname,
@@ -713,6 +787,7 @@ export function PaidScreen({
   orderId: number;
   tableNumber: string;
   confirmedEntries: CartEntry[];
+  orderItems?: OrderItemStatus[];
   settings: StoreSettings;
   isExpress: boolean;
   guestNickname: string;
@@ -744,6 +819,39 @@ export function PaidScreen({
 
   const [downloadingFormat, setDownloadingFormat] = useState<"pdf" | "png" | null>(null);
 
+  const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
+  const serviceCharge = totalSubtotal * (settings.serviceCharge / 100);
+  const tax = totalSubtotal * (settings.taxRate / 100);
+  const expressFee = isExpress ? settings.expressFee : 0;
+  const grandTotal = totalSubtotal + serviceCharge + tax + expressFee;
+
+  const guestBills = buildGuestBills(confirmedEntries, settings, isExpress, guestNickname);
+  const paidBills = guestBills.filter((bill) => {
+    const theirOis = orderItems.filter((oi) => oi.guestNickname === bill.nickname);
+    return theirOis.length > 0 && theirOis.every((oi) => oi.isPaid);
+  });
+  const othersAlreadyPaidBills = paidBills.filter((b) => b.nickname !== guestNickname);
+  const othersAlreadyPaid = othersAlreadyPaidBills.reduce((sum, b) => sum + b.total, 0);
+
+  const isPersonalBill = isGroupOrder && splitType === "ITEMIZED" && !!myBill;
+  const isPartialRemainingBill = !isPersonalBill && isGroupOrder && othersAlreadyPaid > 0;
+  const netTotalPaid = isPersonalBill
+    ? myBill!.total
+    : isPartialRemainingBill
+      ? Math.max(0, grandTotal - othersAlreadyPaid)
+      : grandTotal;
+
+  const displayEntries = isPersonalBill ? myBill!.entries : confirmedEntries;
+  const displaySubtotal = isPersonalBill ? myBill!.subtotal : totalSubtotal;
+  const displayServiceCharge = isPersonalBill ? myBill!.serviceCharge : serviceCharge;
+  const displayTax = isPersonalBill ? myBill!.tax : tax;
+  const displayExpressFee = isPersonalBill ? myBill!.expressFee : expressFee;
+  const displayTotal = netTotalPaid;
+
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
   async function generateBillCanvas(): Promise<HTMLCanvasElement> {
     const iframe = document.createElement("iframe");
     iframe.style.cssText =
@@ -756,7 +864,13 @@ export function PaidScreen({
 
       const ex = isExpress || displayExpressFee > 0;
       const receiptHash = `DINEAI-${orderId}-${now.getTime().toString(36).toUpperCase().slice(-8)}`;
-      const diningType = isPersonalBill ? "Personal" : isGroupOrder ? "Group" : "Dine-In";
+      const diningType = isPersonalBill
+        ? "Personal"
+        : isPartialRemainingBill
+          ? "Remaining Table Bill"
+          : isGroupOrder
+            ? "Group"
+            : "Dine-In";
 
       const itemsRows = displayEntries
         .map(
@@ -788,7 +902,7 @@ export function PaidScreen({
         : "";
 
       const serviceChargeRow =
-        settings.serviceCharge > 0
+        displayServiceCharge > 0
           ? `
         <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748B; margin-bottom: 6px;">
           <span>Service Charge (${settings.serviceCharge}%)</span>
@@ -798,7 +912,7 @@ export function PaidScreen({
           : "";
 
       const taxRow =
-        settings.taxRate > 0
+        displayTax > 0
           ? `
         <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748B; margin-bottom: 6px;">
           <span>Tax / VAT (${settings.taxRate}%)</span>
@@ -813,6 +927,16 @@ export function PaidScreen({
         <div style="display: flex; justify-content: space-between; font-size: 12px; color: #B45309; font-weight: 800; margin-bottom: 6px;">
           <span>⚡ Express Priority Surcharge</span>
           <span>+Rs. ${displayExpressFee.toFixed(2)}</span>
+        </div>
+      `
+          : "";
+
+      const alreadyPaidRow =
+        isPartialRemainingBill
+          ? `
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: #16A34A; font-weight: 700; margin-top: 4px; padding-top: 6px; border-top: 1px dashed #E2E8F0;">
+          <span>Settled by other guests (${othersAlreadyPaidBills.map((b) => b.nickname).join(", ")})</span>
+          <span>−Rs. ${othersAlreadyPaid.toFixed(2)}</span>
         </div>
       `
           : "";
@@ -901,7 +1025,7 @@ export function PaidScreen({
 
               <!-- 4. Subtotals -->
               <div style="padding: 16px 28px 12px; display: flex; justify-content: flex-end;">
-                <div style="width: 320px; display: flex; flex-direction: column; gap: 6px;">
+                <div style="width: 340px; display: flex; flex-direction: column; gap: 6px;">
                   <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748B; margin-bottom: 6px;">
                     <span>Subtotal</span>
                     <span style="font-weight: 800; color: #0F172A;">Rs. ${displaySubtotal.toFixed(2)}</span>
@@ -909,13 +1033,16 @@ export function PaidScreen({
                   ${serviceChargeRow}
                   ${taxRow}
                   ${expressRow}
+                  ${alreadyPaidRow}
                 </div>
               </div>
 
               <!-- 5. Total Banner -->
               <div style="margin: 6px 28px 18px; background: linear-gradient(135deg, ${theme.secondary}, ${theme.primary}); border-radius: 14px; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; color: #FFFFFF; box-shadow: 0 8px 20px ${theme.glowColor};">
                 <div>
-                  <div style="font-size: 9.5px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,0.9);">TOTAL AMOUNT PAID</div>
+                  <div style="font-size: 9.5px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,0.9);">
+                    ${isPersonalBill ? "PERSONAL TOTAL PAID" : isPartialRemainingBill ? "NET AMOUNT PAID (REMAINING)" : "TOTAL AMOUNT PAID"}
+                  </div>
                   <div style="font-size: 10.5px; color: rgba(255,255,255,0.8); margin-top: 2px;">Settled · Receipt Authenticated</div>
                 </div>
                 <div style="font-size: 22px; font-weight: 900; color: #FFFFFF;">Rs. ${displayTotal.toFixed(2)}</div>
@@ -1032,23 +1159,6 @@ export function PaidScreen({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
-  const serviceCharge = totalSubtotal * (settings.serviceCharge / 100);
-  const tax = totalSubtotal * (settings.taxRate / 100);
-  const expressFee = isExpress ? settings.expressFee : 0;
-  const grandTotal = totalSubtotal + serviceCharge + tax + expressFee;
-
-  const isPersonalBill = isGroupOrder && splitType === "ITEMIZED" && !!myBill;
-  const displayEntries = isPersonalBill ? myBill!.entries : confirmedEntries;
-  const displaySubtotal = isPersonalBill ? myBill!.subtotal : totalSubtotal;
-  const displayServiceCharge = isPersonalBill ? myBill!.serviceCharge : serviceCharge;
-  const displayTax = isPersonalBill ? myBill!.tax : tax;
-  const displayExpressFee = isPersonalBill ? myBill!.expressFee : expressFee;
-  const displayTotal = isPersonalBill ? myBill!.total : grandTotal;
-
-  const now = new Date();
-  const dateStr = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
   return (
     <>
@@ -1082,11 +1192,15 @@ export function PaidScreen({
           <p className="text-[11px]" style={{ color: theme.mutedColor }}>
             Order #{orderId} · Table {tableNumber}
           </p>
-          {isPersonalBill && (
+          {isPersonalBill ? (
             <p className="text-[10px] font-semibold" style={{ color: theme.textColor }}>
               Personal Bill · {guestNickname}
             </p>
-          )}
+          ) : isPartialRemainingBill ? (
+            <p className="text-[10px] font-semibold text-emerald-400">
+              Remaining Table Balance Settled · {guestNickname}
+            </p>
+          ) : null}
           <div
             className="inline-block px-4 py-1.5 rounded-xl mt-1"
             style={{ background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.20)" }}

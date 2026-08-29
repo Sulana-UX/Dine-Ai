@@ -1420,6 +1420,7 @@ export default function CartModal({
                   settings={settings}
                   isGroupOrder={(groupMemberCount ?? 1) > 1}
                   memberCount={groupMemberCount ?? 1}
+                  splitType={splitType}
                   onSplitTypeChange={setSplitType}
                 />
               )}
@@ -1451,6 +1452,7 @@ export default function CartModal({
                     orderId={orderId}
                     tableNumber={tableNumber}
                     confirmedEntries={confirmedEntries}
+                    orderItems={orderItems}
                     settings={settings}
                     isExpress={expressForReceipt}
                     guestNickname={guestNickname}
