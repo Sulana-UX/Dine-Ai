@@ -2004,7 +2004,12 @@ export default function CustomerMenuClient() {
         }}
         disabled={callCooldown}
         initial={{ opacity: 0, scale: 0.85, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
+        animate={{
+          opacity: 1,
+          scale: 1,
+          y: !cartOpen && (totalQty > 0 || (orderId && (orderStatus === "confirmed" || orderStatus === "checkout"))) ? -68 : 0,
+        }}
+        transition={{ type: "spring", stiffness: 420, damping: 28 }}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         className="fixed bottom-5 left-4 sm:left-6 z-30 flex items-center gap-2.5 px-4 py-3 rounded-full font-poppins text-[12px] sm:text-[13px] font-bold transition-all duration-300 shadow-[0_10px_30px_rgba(0,0,0,0.65)] backdrop-blur-xl active:scale-95 disabled:cursor-not-allowed"
