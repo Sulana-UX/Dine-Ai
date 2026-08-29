@@ -222,14 +222,27 @@ export default function CheckoutScreen({
   const expressFee = expressActive ? settings.expressFee : 0;
   const grandTotal = totalSubtotal + serviceCharge + tax + expressFee;
 
-  const effectiveMemberCount = Math.max(1, memberCount);
   const guestBills = buildGuestBills(confirmedEntries, settings, expressActive, guestNickname);
   const myBill = guestBills.find((b) => b.nickname === guestNickname) ?? guestBills[0];
+
+  const isMultiGuestOrder =
+    isGroupOrder ||
+    guestBills.length > 1 ||
+    confirmedEntries.some((e) => e.addedBy && e.addedBy !== guestNickname) ||
+    orderItems.some((oi) => oi.guestNickname && oi.guestNickname !== guestNickname);
+
+  const effectiveMemberCount = Math.max(1, memberCount, guestBills.length);
+
+  const matchNick = (a?: string, b?: string) =>
+    (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 
   // Use guestBills as the source of truth: each bill already includes the correct
   // food + tax + service + equal express share. Sum totals for fully-paid members only.
   const paidBills = guestBills.filter((bill) => {
-    const theirOis = orderItems.filter((oi) => oi.guestNickname === bill.nickname);
+    const theirOis = orderItems.filter((oi) =>
+      matchNick(oi.guestNickname, bill.nickname) ||
+      (!oi.guestNickname && matchNick(bill.nickname, guestNickname)),
+    );
     return theirOis.length > 0 && theirOis.every((oi) => oi.isPaid);
   });
   const alreadyPaid = paidBills.reduce((sum, bill) => sum + bill.total, 0);
@@ -239,9 +252,9 @@ export default function CheckoutScreen({
   const remainingGrandTotal = Math.max(0, grandTotal - alreadyPaid);
   const hasAlreadyPaid = alreadyPaid > 0;
 
-  const myBillIsPaid = paidBills.some((b) => b.nickname === guestNickname);
+  const myBillIsPaid = paidBills.some((b) => matchNick(b.nickname, guestNickname));
   const defaultSplit: SplitType =
-    isGroupOrder && hasAlreadyPaid && !myBillIsPaid
+    isMultiGuestOrder && hasAlreadyPaid && !myBillIsPaid
       ? "ITEMIZED"
       : controlledSplitType ?? "FULL";
 
@@ -252,11 +265,11 @@ export default function CheckoutScreen({
   }
 
   useEffect(() => {
-    if (isGroupOrder && hasAlreadyPaid && !myBillIsPaid) {
+    if (isMultiGuestOrder && hasAlreadyPaid && !myBillIsPaid) {
       setSplitTypeState("ITEMIZED");
       onSplitTypeChange?.("ITEMIZED");
     }
-  }, [hasAlreadyPaid, myBillIsPaid, isGroupOrder]);
+  }, [hasAlreadyPaid, myBillIsPaid, isMultiGuestOrder]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -266,7 +279,7 @@ export default function CheckoutScreen({
     return confirmedEntries.map(({ item, addedBy }) => {
       const byNick = remaining.findIndex(
         (o) => o.menuItemId === item.id &&
-                (!addedBy || !o.guestNickname || o.guestNickname === addedBy),
+                (!addedBy || !o.guestNickname || matchNick(o.guestNickname, addedBy)),
       );
       const idx = byNick !== -1 ? byNick : remaining.findIndex((o) => o.menuItemId === item.id);
       return idx !== -1 ? remaining.splice(idx, 1)[0] : undefined;
@@ -274,8 +287,8 @@ export default function CheckoutScreen({
   }, [confirmedEntries, orderItems]);
 
   const amountDue =
-    isGroupOrder && splitType === "ITEMIZED" ? (myBill?.total ?? remainingGrandTotal)
-      : isGroupOrder && splitType === "PROPORTIONAL" ? remainingGrandTotal / remainingMemberCount
+    isMultiGuestOrder && splitType === "ITEMIZED" ? (myBill?.total ?? remainingGrandTotal)
+      : isMultiGuestOrder && splitType === "PROPORTIONAL" ? remainingGrandTotal / remainingMemberCount
         : remainingGrandTotal;
 
   async function handlePay() {
@@ -291,7 +304,7 @@ export default function CheckoutScreen({
           amount: amountDue,
           currency: "LKR",
           guestToken,
-          splitType: isGroupOrder ? splitType : "FULL",
+          splitType: isMultiGuestOrder ? splitType : "FULL",
           paymentMethod: method,
           guestNickname,
           tableNumber,
@@ -485,7 +498,7 @@ export default function CheckoutScreen({
         </div>
 
         {/* Split toggle — group orders only */}
-        {isGroupOrder && effectiveMemberCount > 1 && (
+        {isMultiGuestOrder && effectiveMemberCount > 1 && (
           <div className="space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.mutedColor }}>
               How to Pay
@@ -781,7 +794,7 @@ export function PaidScreen({
   guestNickname,
   isGroupOrder,
   splitType,
-  myBill,
+  myBill: propMyBill,
   onDone,
   autoDownload,
   onAutoDownloadHandled,
@@ -817,24 +830,38 @@ export function PaidScreen({
   const grandTotal = totalSubtotal + serviceCharge + tax + expressFee;
 
   const guestBills = buildGuestBills(confirmedEntries, settings, isExpress, guestNickname);
+  const myBill = propMyBill ?? guestBills.find((b) => b.nickname === guestNickname) ?? guestBills[0];
+
+  const isMultiGuestOrder =
+    isGroupOrder ||
+    guestBills.length > 1 ||
+    confirmedEntries.some((e) => e.addedBy && e.addedBy !== guestNickname) ||
+    orderItems.some((oi) => oi.guestNickname && oi.guestNickname !== guestNickname);
+
+  const matchNick = (a?: string, b?: string) =>
+    (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+
   const paidBills = guestBills.filter((bill) => {
-    const theirOis = orderItems.filter((oi) => oi.guestNickname === bill.nickname);
+    const theirOis = orderItems.filter((oi) =>
+      matchNick(oi.guestNickname, bill.nickname) ||
+      (!oi.guestNickname && matchNick(bill.nickname, guestNickname)),
+    );
     return theirOis.length > 0 && theirOis.every((oi) => oi.isPaid);
   });
-  const othersAlreadyPaidBills = paidBills.filter((b) => b.nickname !== guestNickname);
+  const othersAlreadyPaidBills = paidBills.filter((b) => !matchNick(b.nickname, guestNickname));
   const othersAlreadyPaid = othersAlreadyPaidBills.reduce((sum, b) => sum + b.total, 0);
 
-  const settledNicknames = new Set(othersAlreadyPaidBills.map((b) => b.nickname));
-  const unpaidGuestBills = guestBills.filter((b) => !settledNicknames.has(b.nickname));
-  const isOnlyMyPartRemaining = unpaidGuestBills.length === 1 && unpaidGuestBills[0].nickname === guestNickname;
+  const settledNicknames = new Set(othersAlreadyPaidBills.map((b) => b.nickname.toLowerCase()));
+  const unpaidGuestBills = guestBills.filter((b) => !settledNicknames.has((b.nickname || "").toLowerCase()));
+  const isOnlyMyPartRemaining = unpaidGuestBills.length === 1 && matchNick(unpaidGuestBills[0].nickname, guestNickname);
 
-  // A bill is personal if user chose ITEMIZED or if only this guest's part was remaining
-  const isPersonalBill = isGroupOrder && (splitType === "ITEMIZED" || isOnlyMyPartRemaining) && !!myBill;
-  const isPartialRemainingBill = !isPersonalBill && isGroupOrder && othersAlreadyPaid > 0;
+  // A bill is personal if user chose ITEMIZED, or if only this guest's part was remaining to be settled
+  const isPersonalBill = (isMultiGuestOrder && (splitType === "ITEMIZED" || isOnlyMyPartRemaining) && !!myBill) || (isOnlyMyPartRemaining && !!myBill);
+  const isPartialRemainingBill = !isPersonalBill && (isMultiGuestOrder || othersAlreadyPaid > 0) && othersAlreadyPaid > 0;
 
   // For remaining table bill with multiple unpaid members, display only the unpaid entries
-  const activeEntries = isGroupOrder && othersAlreadyPaid > 0
-    ? confirmedEntries.filter((e) => !settledNicknames.has(e.addedBy ?? guestNickname))
+  const activeEntries = (isMultiGuestOrder || othersAlreadyPaid > 0) && othersAlreadyPaid > 0
+    ? confirmedEntries.filter((e) => !settledNicknames.has((e.addedBy ?? guestNickname).toLowerCase()))
     : confirmedEntries;
 
   const activeSubtotal = activeEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
@@ -883,7 +910,7 @@ export function PaidScreen({
         ? "Personal"
         : isPartialRemainingBill
           ? "Remaining Table Bill"
-          : isGroupOrder
+          : isMultiGuestOrder
             ? "Group"
             : "Dine-In";
 

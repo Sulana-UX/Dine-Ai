@@ -1418,8 +1418,19 @@ export default function CartModal({
                   tableNumber={tableNumber}
                   isExpress={isExpress}
                   settings={settings}
-                  isGroupOrder={(groupMemberCount ?? 1) > 1}
-                  memberCount={groupMemberCount ?? 1}
+                  isGroupOrder={
+                    (groupMemberCount ?? 1) > 1 ||
+                    confirmedEntries.some((e) => e.addedBy && e.addedBy !== guestNickname) ||
+                    orderItems.some((oi) => oi.guestNickname && oi.guestNickname !== guestNickname)
+                  }
+                  memberCount={Math.max(
+                    groupMemberCount ?? 1,
+                    new Set([
+                      guestNickname,
+                      ...confirmedEntries.map((e) => e.addedBy).filter(Boolean),
+                      ...orderItems.map((oi) => oi.guestNickname).filter(Boolean),
+                    ]).size,
+                  )}
                   splitType={splitType}
                   onSplitTypeChange={setSplitType}
                 />
@@ -1439,7 +1450,10 @@ export default function CartModal({
                 )
               )}
               {orderStatus === "paid" && orderId && !sessionEnded && (() => {
-                const isGroupOrder      = (groupMemberCount ?? 1) > 1;
+                const isGroupOrder =
+                  (groupMemberCount ?? 1) > 1 ||
+                  confirmedEntries.some((e) => e.addedBy && e.addedBy !== guestNickname) ||
+                  orderItems.some((oi) => oi.guestNickname && oi.guestNickname !== guestNickname);
                 // Derive express from orderItems (server-authoritative) so the receipt
                 // is correct even if CartModal's local isExpress toggle was never set
                 const expressForReceipt = isExpress || orderItems.some((oi) => oi.isExpress);
