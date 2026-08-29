@@ -1090,9 +1090,18 @@ export default function CustomerMenuClient() {
       .catch(() => {});
   }, []);
 
-  // Redirect to scan if no session
+  // Redirect to scan if no session or if the dining session was already paid/completed
   useEffect(() => {
-    if (!session) router.replace("/scan");
+    if (!session) {
+      router.replace("/scan");
+      return;
+    }
+    const { orderStatus } = useCartStore.getState();
+    if (orderStatus === "paid") {
+      clearSession();
+      useCartStore.getState().endSession();
+      router.replace("/scan");
+    }
   }, [session, router]);
 
   // Sync session data into Zustand cart store
