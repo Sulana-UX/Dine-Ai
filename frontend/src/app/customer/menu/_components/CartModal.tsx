@@ -1004,6 +1004,8 @@ interface CartModalProps {
   // PaidScreen auto-triggers the receipt download once it mounts.
   autoDownloadReceipt?:   boolean;
   onAutoDownloadHandled?: () => void;
+  groupIsExpress?:        boolean;
+  onToggleGroupExpress?:  (isExpress: boolean) => void;
 }
 
 export default function CartModal({
@@ -1013,6 +1015,7 @@ export default function CartModal({
   onGroupInc, onGroupDec, onGroupRemove, onGroupCartClear, onGroupOrderConfirmed,
   onGroupItemsAdded, onGroupItemCancelled, onBeforePlaceOrder, groupOrderingBy, onSessionEnd,
   onTablePaidByOther, autoDownloadReceipt, onAutoDownloadHandled,
+  groupIsExpress, onToggleGroupExpress,
 }: CartModalProps) {
   const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
   const {
@@ -1030,6 +1033,14 @@ export default function CartModal({
   const [counterPaymentId,   setCounterPaymentId]    = useState<number | null>(null);
   const [splitType,          setSplitType]           = useState<SplitType>("FULL");
   const [sessionEnded,       setSessionEnded]        = useState(false);
+
+  const isGroup = (groupMemberCount ?? 1) > 1 || Boolean(groupEntries && groupEntries.length > 0);
+  const activeIsExpress = isGroup && typeof groupIsExpress === "boolean" ? groupIsExpress : isExpress;
+
+  const handleToggleExpress = (val: boolean) => {
+    setIsExpress(val);
+    onToggleGroupExpress?.(val);
+  };
 
   // Stable refs for group callbacks — never enter the socket useEffect dep array
   const onGroupCartClearRef       = useRef(onGroupCartClear);
@@ -1248,7 +1259,7 @@ export default function CartModal({
 
   function handlePlaceOrder(expressOverride?: boolean) {
     if (!socket) return;
-    const express = expressOverride ?? isExpress;
+    const express = expressOverride ?? activeIsExpress;
 
     // Signal other table members that an order is being placed
     onBeforePlaceOrder?.();
@@ -1372,8 +1383,8 @@ export default function CartModal({
                   onGroupDec={onGroupDec}
                   onGroupRemove={onGroupRemove}
                   groupOrderingBy={groupOrderingBy}
-                  isExpress={isExpress}
-                  onToggleExpress={setIsExpress}
+                  isExpress={activeIsExpress}
+                  onToggleExpress={handleToggleExpress}
                   showExpressDialog={showExpressDialog}
                   setShowExpressDialog={setShowExpressDialog}
                   settings={settings}
@@ -1416,7 +1427,7 @@ export default function CartModal({
                   guestToken={guestToken}
                   guestNickname={guestNickname}
                   tableNumber={tableNumber}
-                  isExpress={isExpress}
+                  isExpress={activeIsExpress}
                   settings={settings}
                   isGroupOrder={
                     (groupMemberCount ?? 1) > 1 ||
@@ -1464,7 +1475,7 @@ export default function CartModal({
                   orderItems.some((oi) => oi.guestNickname && oi.guestNickname !== guestNickname);
                 // Derive express from orderItems (server-authoritative) so the receipt
                 // is correct even if CartModal's local isExpress toggle was never set
-                const expressForReceipt = isExpress || orderItems.some((oi) => oi.isExpress);
+                const expressForReceipt = activeIsExpress || orderItems.some((oi) => oi.isExpress);
                 const guestBills        = buildGuestBills(confirmedEntries, settings, expressForReceipt, guestNickname);
                 const myBill            = guestBills.find((b) => b.nickname === guestNickname) ?? guestBills[0];
                 return (

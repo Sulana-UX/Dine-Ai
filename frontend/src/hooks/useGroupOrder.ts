@@ -49,6 +49,10 @@ interface UseGroupOrderReturn {
   members:                  GroupMember[];
   groupCart:                GroupCartItem[];
   groupEntries:             CartEntry[];
+  groupIsExpress:           boolean;
+  expressNotification:      { isExpress: boolean; toggledBy: string } | null;
+  clearExpressNotification: () => void;
+  toggleGroupExpress:       (isExpress: boolean) => void;
   isConnected:              boolean;
   groupOrderingBy:          string | null;
   waiterComing:             boolean;
@@ -80,6 +84,9 @@ export function useGroupOrder(
   const [members,          setMembers]          = useState<GroupMember[]>([]);
   const [groupCart,        setGroupCart]        = useState<GroupCartItem[]>([]);
   const [groupEntries,     setGroupEntries]     = useState<CartEntry[]>([]);
+  const [groupIsExpress,   setGroupIsExpress]   = useState(false);
+  const [expressNotification, setExpressNotification] = useState<{ isExpress: boolean; toggledBy: string } | null>(null);
+  const expressNotifTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [isConnected,      setIsConnected]      = useState(false);
   const [groupOrderingBy,  setGroupOrderingBy]  = useState<string | null>(null);
   const [waiterComing,     setWaiterComing]     = useState(false);
@@ -142,10 +149,11 @@ export function useGroupOrder(
     }
 
     socket.on("group:cart_synced", ({
-      cart, sessionId, tableNumber: canonical, nickname: resolvedNickname, activeOrder,
-    }: { cart: GroupCartItem[]; sessionId: string; tableNumber?: string; nickname?: string; activeOrder: ActiveOrder | null }) => {
+      cart, sessionId, tableNumber: canonical, nickname: resolvedNickname, activeOrder, isExpress,
+    }: { cart: GroupCartItem[]; sessionId: string; tableNumber?: string; nickname?: string; activeOrder: ActiveOrder | null; isExpress?: boolean }) => {
       if (!active) return;
       if (canonical) canonicalTableRef.current = canonical;
+      if (typeof isExpress === "boolean") setGroupIsExpress(isExpress);
       // The server de-dupes nicknames that collide with another guest already
       // at the table. Adopt the resolved form for every subsequent event so
       // cart/order/payment attribution never gets merged with a stranger's.
@@ -262,6 +270,16 @@ export function useGroupOrder(
       });
     });
 
+    socket.on("group:express_updated", ({ isExpress, toggledBy }: { isExpress: boolean; toggledBy: string }) => {
+      if (!active) return;
+      setGroupIsExpress(isExpress);
+      setExpressNotification({ isExpress, toggledBy });
+      clearTimeout(expressNotifTimerRef.current);
+      expressNotifTimerRef.current = setTimeout(() => {
+        setExpressNotification(null);
+      }, 5000);
+    });
+
     socket.on("group:waiter_coming", () => {
       if (!active) return;
       setWaiterComing(true);
@@ -275,6 +293,7 @@ export function useGroupOrder(
       setIsConnected(false);
       setGroupOrderingBy(null);
       clearTimeout(waiterComingTimerRef.current);
+      clearTimeout(expressNotifTimerRef.current);
       socket.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -319,6 +338,15 @@ export function useGroupOrder(
     setGroupEntries([]);
     socketRef.current?.emit("group:cart_clear", { tableNumber: canonicalTableRef.current });
   }
+
+  const toggleGroupExpress = useCallback((isExpress: boolean) => {
+    setGroupIsExpress(isExpress);
+    socketRef.current?.emit("group:toggle_express", {
+      tableNumber: canonicalTableRef.current,
+      nickname:    nicknameRef.current,
+      isExpress,
+    });
+  }, []);
 
   const callWaiter = useCallback(() => {
     socketRef.current?.emit("group:call_waiter", {
@@ -384,6 +412,10 @@ export function useGroupOrder(
     members,
     groupCart,
     groupEntries,
+    groupIsExpress,
+    expressNotification,
+    clearExpressNotification: () => setExpressNotification(null),
+    toggleGroupExpress,
     isConnected,
     groupOrderingBy,
     waiterComing,

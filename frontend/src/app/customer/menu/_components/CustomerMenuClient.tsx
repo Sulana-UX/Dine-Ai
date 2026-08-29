@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import {
   ShoppingCart, Plus, Minus, Sparkles, X,
   Clock, Loader2, ImageIcon,
-  UtensilsCrossed, ArrowRight, BellRing, Download, Receipt, Star,
+  UtensilsCrossed, ArrowRight, BellRing, Download, Receipt, Star, Zap,
 } from "lucide-react";
 import type { MenuItem, MenuCategory } from "@/types";
 import type { Socket } from "socket.io-client";
@@ -1008,6 +1008,104 @@ function UpsellStrip({
   );
 }
 
+// ── Express Priority Group Notification Toast ───────────────────────────────
+
+function ExpressNotificationToast({
+  isExpress,
+  toggledBy,
+  onDismiss,
+  theme,
+}: {
+  isExpress: boolean;
+  toggledBy: string;
+  onDismiss: () => void;
+  theme: ThemePalette;
+}) {
+  return (
+    <motion.div
+      className="fixed top-5 inset-x-4 max-w-sm mx-auto z-[80] select-none"
+      initial={{ opacity: 0, y: -24, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -20, scale: 0.95 }}
+      transition={{ type: "spring", stiffness: 420, damping: 28 }}
+    >
+      <div
+        className="relative overflow-hidden rounded-2xl p-4 shadow-2xl backdrop-blur-xl"
+        style={{
+          background: isExpress
+            ? "linear-gradient(135deg, rgba(35,22,10,0.96) 0%, rgba(20,16,12,0.98) 100%)"
+            : "linear-gradient(135deg, rgba(24,24,27,0.96) 0%, rgba(15,15,18,0.98) 100%)",
+          border: isExpress
+            ? "1px solid rgba(245,158,11,0.35)"
+            : "1px solid rgba(255,255,255,0.12)",
+          boxShadow: isExpress
+            ? "0 12px 36px rgba(217,119,6,0.25)"
+            : "0 12px 36px rgba(0,0,0,0.45)",
+        }}
+      >
+        <div className="flex items-start gap-3">
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
+            style={{
+              background: isExpress ? "rgba(245,158,11,0.18)" : "rgba(255,255,255,0.08)",
+              border: isExpress ? "1px solid rgba(245,158,11,0.35)" : "1px solid rgba(255,255,255,0.10)",
+            }}
+          >
+            <Zap
+              className={`w-5 h-5 ${isExpress ? "text-amber-400 fill-amber-400" : "text-zinc-400"}`}
+              strokeWidth={2}
+            />
+          </div>
+
+          <div className="flex-1 min-w-0 pr-1">
+            <div className="flex items-center justify-between gap-1">
+              <h4
+                className="text-[13px] font-black tracking-tight"
+                style={{ color: isExpress ? "#FBBF24" : "rgba(255,255,255,0.92)" }}
+              >
+                {isExpress ? "Express Priority Activated!" : "Express Priority Removed"}
+              </h4>
+              <button
+                onClick={onDismiss}
+                className="w-5 h-5 rounded-full flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity"
+              >
+                <X className="w-3.5 h-3.5 text-zinc-400" strokeWidth={2.5} />
+              </button>
+            </div>
+
+            <p className="text-[11.5px] mt-0.5 leading-snug" style={{ color: "rgba(255,255,255,0.70)" }}>
+              {isExpress ? (
+                <>
+                  <span className="font-bold text-white">{toggledBy}</span> activated Express Priority. Your order jumps to the top of the kitchen queue!
+                </>
+              ) : (
+                <>
+                  <span className="font-bold text-white">{toggledBy}</span> removed Express Priority.
+                </>
+              )}
+            </p>
+
+            {isExpress && (
+              <p className="text-[10px] mt-1 font-semibold text-amber-400/90">
+                ⚡ Surcharge will be shared equally among guests.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* 5-second countdown progress bar */}
+        <motion.div
+          className="absolute bottom-0 left-0 right-0 h-[2.5px]"
+          style={{ background: isExpress ? "linear-gradient(90deg, #F59E0B, #FBBF24)" : "rgba(255,255,255,0.3)" }}
+          initial={{ scaleX: 1, originX: 0 }}
+          animate={{ scaleX: 0 }}
+          transition={{ duration: 5, ease: "linear" }}
+        />
+      </div>
+    </motion.div>
+  );
+}
+
 // ── CustomerMenuClient ────────────────────────────────────────────────────────
 
 export default function CustomerMenuClient() {
@@ -1033,6 +1131,7 @@ export default function CustomerMenuClient() {
     addGroupItem, decrementGroupItem, removeGroupItem, clearGroupCart,
     broadcastOrderConfirmed, broadcastItemsAdded, broadcastItemCancelled,
     callWaiter, waiterComing,
+    groupIsExpress, expressNotification, clearExpressNotification, toggleGroupExpress,
     nicknameTaken, nicknameTakenMessage, retryNickname,
   } = useGroupOrder(session?.tableNumber ?? "", session?.nickname ?? "");
 
@@ -1696,7 +1795,21 @@ export default function CustomerMenuClient() {
         }}
         autoDownloadReceipt={autoDownloadReceipt}
         onAutoDownloadHandled={() => setAutoDownloadReceipt(false)}
+        groupIsExpress={groupIsExpress}
+        onToggleGroupExpress={toggleGroupExpress}
       />
+
+      {/* ── Express Priority Real-time Toast ────────────────────────────── */}
+      <AnimatePresence>
+        {expressNotification && (
+          <ExpressNotificationToast
+            isExpress={expressNotification.isExpress}
+            toggledBy={expressNotification.toggledBy}
+            onDismiss={clearExpressNotification}
+            theme={theme}
+          />
+        )}
+      </AnimatePresence>
 
       {/* ── Bill-paid-by-peer prompt ──────────────────────────────────────── */}
       <AnimatePresence>

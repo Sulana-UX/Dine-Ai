@@ -45,6 +45,8 @@ interface GroupSession {
   members: GroupMember[];
   cart: GroupCartItem[];
   createdAt: number;
+  isExpress?: boolean;
+  expressToggledBy?: string;
 }
 
 @Injectable()
@@ -302,6 +304,8 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
       tableNumber: canonicalTableNumber,
       nickname,
       activeOrder,
+      isExpress: session.isExpress ?? false,
+      expressToggledBy: session.expressToggledBy ?? null,
     });
 
     // Broadcast updated member list to everyone in the room
@@ -427,6 +431,8 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
     if (!session) return;
 
     session.cart = [];
+    session.isExpress = false;
+    session.expressToggledBy = undefined;
     this.server
       .to(`table:${payload.tableNumber}`)
       .emit('group:cart_updated', { cart: [] });
@@ -440,6 +446,34 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
       .catch((err: unknown) =>
         this.logger.warn(`clearCart DB: ${String(err)}`),
       );
+  }
+
+  /** Member toggles Express Priority for the entire table. */
+  @SubscribeMessage('group:toggle_express')
+  handleToggleExpress(
+    @MessageBody()
+    payload: {
+      tableNumber: string;
+      nickname: string;
+      isExpress: boolean;
+    },
+  ): void {
+    const session = this.sessions.get(payload.tableNumber);
+    if (!session) return;
+
+    session.isExpress = payload.isExpress;
+    session.expressToggledBy = payload.isExpress ? payload.nickname : undefined;
+
+    this.server
+      .to(`table:${payload.tableNumber}`)
+      .emit('group:express_updated', {
+        isExpress: payload.isExpress,
+        toggledBy: payload.nickname,
+      });
+
+    this.logger.log(
+      `[group:toggle_express] table ${payload.tableNumber} · "${payload.nickname}" → isExpress: ${payload.isExpress}`,
+    );
   }
 
   /** Customer requests a waiter — notifies the assigned waiter. */
