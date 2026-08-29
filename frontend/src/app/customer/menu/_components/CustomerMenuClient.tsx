@@ -1090,17 +1090,21 @@ export default function CustomerMenuClient() {
       .catch(() => {});
   }, []);
 
-  // Redirect to scan if no session or if the dining session was already paid/completed
+  // On initial mount only: redirect if no session or if the dining session was already paid/completed (page refresh after payment)
+  const hasMountedRef = useRef(false);
   useEffect(() => {
     if (!session) {
       router.replace("/scan");
       return;
     }
-    const { orderStatus } = useCartStore.getState();
-    if (orderStatus === "paid") {
-      clearSession();
-      useCartStore.getState().endSession();
-      router.replace("/scan");
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      const { orderStatus } = useCartStore.getState();
+      if (orderStatus === "paid") {
+        clearSession();
+        useCartStore.getState().endSession();
+        router.replace("/scan");
+      }
     }
   }, [session, router]);
 
