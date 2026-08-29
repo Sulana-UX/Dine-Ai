@@ -1,4 +1,4 @@
-const CACHE_NAME = "dineai-staff-shell-v4";
+const CACHE_NAME = "dineai-staff-shell-v5";
 const SHELL_URLS = [
   "/login",
   "/staff-manifest.webmanifest",
@@ -40,13 +40,15 @@ self.addEventListener("fetch", (event) => {
   try {
     const url = new URL(request.url);
 
-    // NEVER intercept API calls, Socket.io requests, or cross-origin requests
+    // NEVER intercept API calls, Socket.io requests, cross-origin, range requests, or media streaming
     if (
       url.pathname.startsWith("/api/") ||
       url.pathname.startsWith("/socket.io") ||
       url.search.includes("EIO=") ||
       url.search.includes("transport=") ||
-      url.origin !== self.location.origin
+      url.origin !== self.location.origin ||
+      request.headers.has("range") ||
+      /\.(mp4|webm|ogg|mp3|wav|m4a|aac)$/i.test(url.pathname)
     ) {
       return;
     }
@@ -65,8 +67,14 @@ self.addEventListener("fetch", (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        // Cache Storage API rejects 206 Partial Content, opaque, or non-200 responses
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, copy))
+            .catch(() => {});
+        }
         return response;
       });
     }),
@@ -93,3 +101,4 @@ self.addEventListener("notificationclick", (event) => {
       }),
   );
 });
+

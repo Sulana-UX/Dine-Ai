@@ -24,27 +24,27 @@ export interface ItemRating {
 }
 
 export interface FeedbackData {
-  rating?:      number;
-  comment?:     string;
+  rating?: number;
+  comment?: string;
   itemRatings?: ItemRating[];
 }
 
 export interface GuestBill {
-  nickname:      string;
-  entries:       CartEntry[];
-  subtotal:      number;
+  nickname: string;
+  entries: CartEntry[];
+  subtotal: number;
   serviceCharge: number;
-  tax:           number;
-  expressFee:    number;
-  total:         number;
+  tax: number;
+  expressFee: number;
+  total: number;
 }
 
 declare global {
   interface Window {
     payhere?: {
-      onCompleted:  (orderId: string) => void;
-      onDismissed:  () => void;
-      onError:      (error: string) => void;
+      onCompleted: (orderId: string) => void;
+      onDismissed: () => void;
+      onError: (error: string) => void;
       startPayment: (params: Record<string, string | boolean>) => void;
     };
   }
@@ -55,9 +55,9 @@ const lkr = (n: number) =>
 
 export function buildGuestBills(
   confirmedEntries: CartEntry[],
-  settings:         StoreSettings,
-  isExpress:        boolean,
-  guestNickname:    string,
+  settings: StoreSettings,
+  isExpress: boolean,
+  guestNickname: string,
 ): GuestBill[] {
   const map = new Map<string, CartEntry[]>();
   for (const e of confirmedEntries) {
@@ -72,11 +72,11 @@ export function buildGuestBills(
   const expressFeeEach = isExpress ? settings.expressFee / Math.max(1, map.size) : 0;
 
   return Array.from(map.entries()).map(([nickname, entries]) => {
-    const subtotal      = entries.reduce((s, e) => s + e.item.price * e.qty, 0);
+    const subtotal = entries.reduce((s, e) => s + e.item.price * e.qty, 0);
     const serviceCharge = subtotal * (settings.serviceCharge / 100);
-    const tax           = subtotal * (settings.taxRate / 100);
-    const expressFee    = expressFeeEach;
-    const total         = subtotal + serviceCharge + tax + expressFee;
+    const tax = subtotal * (settings.taxRate / 100);
+    const expressFee = expressFeeEach;
+    const total = subtotal + serviceCharge + tax + expressFee;
     return { nickname, entries, subtotal, serviceCharge, tax, expressFee, total };
   });
 }
@@ -99,17 +99,17 @@ function loadPayhereScript(): Promise<void> {
     const existing = document.getElementById("payhere-sdk") as HTMLScriptElement | null;
     if (existing) {
       if (window.payhere) { resolve(); return; }
-      existing.addEventListener("load",  () => resolve());
+      existing.addEventListener("load", () => resolve());
       existing.addEventListener("error", () => reject(new Error("Failed to load PayHere SDK")));
       return;
     }
     if (window.payhere) { resolve(); return; }
 
-    const script    = document.createElement("script");
-    script.id       = "payhere-sdk";
-    script.src      = src;
-    script.onload   = () => resolve();
-    script.onerror  = () => reject(new Error("Failed to load PayHere SDK"));
+    const script = document.createElement("script");
+    script.id = "payhere-sdk";
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Failed to load PayHere SDK"));
     document.head.appendChild(script);
   });
 }
@@ -119,24 +119,24 @@ function loadPayhereScript(): Promise<void> {
 function MethodCard({
   icon, label, description, selected, onClick, theme,
 }: {
-  icon:        React.ReactNode;
-  label:       string;
+  icon: React.ReactNode;
+  label: string;
   description: string;
-  selected:    boolean;
-  onClick:     () => void;
-  theme:       ThemePalette;
+  selected: boolean;
+  onClick: () => void;
+  theme: ThemePalette;
 }) {
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all active:scale-[0.98] text-left font-poppins"
       style={selected ? {
-        background:  theme.lightBg,
-        border:      `1.5px solid ${theme.primary}60`,
-        boxShadow:   `0 0 18px ${theme.glowColor}`,
+        background: theme.lightBg,
+        border: `1.5px solid ${theme.primary}60`,
+        boxShadow: `0 0 18px ${theme.glowColor}`,
       } : {
-        background:  theme.pillBg,
-        border:      `1.5px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}`,
+        background: theme.pillBg,
+        border: `1.5px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}`,
       }}
     >
       <div
@@ -158,10 +158,10 @@ function MethodCard({
       <div
         className="w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all"
         style={selected ? {
-          background:  theme.primary,
+          background: theme.primary,
           borderColor: theme.primary,
         } : {
-          background:  "transparent",
+          background: "transparent",
           borderColor: theme.isLight ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.22)",
         }}
       >
@@ -191,42 +191,42 @@ export default function CheckoutScreen({
   onSplitTypeChange,
   theme: customTheme,
 }: {
-  onBack:               () => void;
-  onCounterRequested:   (paymentId: number) => void;
-  onProcessing:         () => void;
-  onPaymentComplete:    () => void;
-  confirmedEntries:     CartEntry[];
-  orderItems:           OrderItemStatus[];
-  orderId:              number;
-  guestToken:           string;
-  guestNickname:        string;
-  tableNumber:          string;
-  isExpress:            boolean;
-  settings:             StoreSettings;
-  isGroupOrder:         boolean;
-  memberCount?:         number;
-  onSplitTypeChange?:   (v: SplitType) => void;
-  theme?:               ThemePalette;
+  onBack: () => void;
+  onCounterRequested: (paymentId: number) => void;
+  onProcessing: () => void;
+  onPaymentComplete: () => void;
+  confirmedEntries: CartEntry[];
+  orderItems: OrderItemStatus[];
+  orderId: number;
+  guestToken: string;
+  guestNickname: string;
+  tableNumber: string;
+  isExpress: boolean;
+  settings: StoreSettings;
+  isGroupOrder: boolean;
+  memberCount?: number;
+  onSplitTypeChange?: (v: SplitType) => void;
+  theme?: ThemePalette;
 }) {
   const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
-  const [method,    setMethod]    = useState<PaymentMethod>("COUNTER");
+  const [method, setMethod] = useState<PaymentMethod>("COUNTER");
   const [splitType, setSplitTypeState] = useState<SplitType>("FULL");
   function setSplitType(v: SplitType) { setSplitTypeState(v); onSplitTypeChange?.(v); }
-  const [loading,   setLoading]   = useState(false);
-  const [error,     setError]     = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Detect express from orderItems if the prop isn't available
   const expressActive = isExpress || orderItems.some((i) => i.isExpress);
 
-  const totalSubtotal   = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
-  const serviceCharge   = totalSubtotal * (settings.serviceCharge / 100);
-  const tax             = totalSubtotal * (settings.taxRate / 100);
-  const expressFee      = expressActive ? settings.expressFee : 0;
-  const grandTotal      = totalSubtotal + serviceCharge + tax + expressFee;
+  const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
+  const serviceCharge = totalSubtotal * (settings.serviceCharge / 100);
+  const tax = totalSubtotal * (settings.taxRate / 100);
+  const expressFee = expressActive ? settings.expressFee : 0;
+  const grandTotal = totalSubtotal + serviceCharge + tax + expressFee;
 
   const effectiveMemberCount = Math.max(1, memberCount);
-  const guestBills       = buildGuestBills(confirmedEntries, settings, expressActive, guestNickname);
-  const myBill           = guestBills.find((b) => b.nickname === guestNickname) ?? guestBills[0];
+  const guestBills = buildGuestBills(confirmedEntries, settings, expressActive, guestNickname);
+  const myBill = guestBills.find((b) => b.nickname === guestNickname) ?? guestBills[0];
 
   // Use guestBills as the source of truth: each bill already includes the correct
   // food + tax + service + equal express share. Sum totals for fully-paid members only.
@@ -234,32 +234,32 @@ export default function CheckoutScreen({
     const theirOis = orderItems.filter((oi) => oi.guestNickname === bill.nickname);
     return theirOis.length > 0 && theirOis.every((oi) => oi.isPaid);
   });
-  const alreadyPaid      = paidBills.reduce((sum, bill) => sum + bill.total, 0);
-  const paidMemberCount  = paidBills.length;
+  const alreadyPaid = paidBills.reduce((sum, bill) => sum + bill.total, 0);
+  const paidMemberCount = paidBills.length;
   // Stable denominator: derived from confirmed entries, not live socket count
   const remainingMemberCount = Math.max(1, guestBills.length - paidMemberCount);
-  const remainingGrandTotal  = Math.max(0, grandTotal - alreadyPaid);
-  const hasAlreadyPaid       = alreadyPaid > 0;
+  const remainingGrandTotal = Math.max(0, grandTotal - alreadyPaid);
+  const hasAlreadyPaid = alreadyPaid > 0;
 
   const amountDue =
-    isGroupOrder && splitType === "ITEMIZED"       ? (myBill?.total ?? remainingGrandTotal)
-    : isGroupOrder && splitType === "PROPORTIONAL" ? remainingGrandTotal / remainingMemberCount
-    : remainingGrandTotal;
+    isGroupOrder && splitType === "ITEMIZED" ? (myBill?.total ?? remainingGrandTotal)
+      : isGroupOrder && splitType === "PROPORTIONAL" ? remainingGrandTotal / remainingMemberCount
+        : remainingGrandTotal;
 
   async function handlePay() {
     setError(null);
     setLoading(true);
 
     try {
-      const res  = await fetch("/api/v1/payments/initiate", {
-        method:  "POST",
+      const res = await fetch("/api/v1/payments/initiate", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({
+        body: JSON.stringify({
           orderId,
-          amount:        amountDue,
-          currency:      "LKR",
+          amount: amountDue,
+          currency: "LKR",
           guestToken,
-          splitType:     isGroupOrder ? splitType : "FULL",
+          splitType: isGroupOrder ? splitType : "FULL",
           paymentMethod: method,
           guestNickname,
           tableNumber,
@@ -292,7 +292,7 @@ export default function CheckoutScreen({
           // can't reach localhost. In production the webhook fires first and
           // client-confirm is a safe idempotent no-op.
           fetch(`/api/v1/payments/${paymentId}/client-confirm`, { method: "POST" })
-            .catch(() => {});
+            .catch(() => { });
         },
         () => {
           // Customer closed the popup without completing — go back to checkout
@@ -306,25 +306,25 @@ export default function CheckoutScreen({
       );
 
       window.payhere.startPayment({
-        sandbox:      Boolean(data.sandbox),
-        merchant_id:  String(data.merchant_id),
-        return_url:   window.location.href,
-        cancel_url:   window.location.href,
-        notify_url:   String(data.notify_url),
-        order_id:     String(data.order_id),
-        items:        String(data.items),
-        amount:       String(data.amount),
-        currency:     String(data.currency),
-        hash:         String(data.hash),
-        first_name:   guestNickname || "Guest",
-        last_name:    "",
-        email:        "guest@dineai.lk",
-        phone:        "0000000000",
-        address:      `Table ${tableNumber}`,
-        city:         "N/A",
-        country:      "Sri Lanka",
-        custom_1:     String(data.custom_1),
-        custom_2:     String(data.custom_2),
+        sandbox: Boolean(data.sandbox),
+        merchant_id: String(data.merchant_id),
+        return_url: window.location.href,
+        cancel_url: window.location.href,
+        notify_url: String(data.notify_url),
+        order_id: String(data.order_id),
+        items: String(data.items),
+        amount: String(data.amount),
+        currency: String(data.currency),
+        hash: String(data.hash),
+        first_name: guestNickname || "Guest",
+        last_name: "",
+        email: "guest@dineai.lk",
+        phone: "0000000000",
+        address: `Table ${tableNumber}`,
+        city: "N/A",
+        country: "Sri Lanka",
+        custom_1: String(data.custom_1),
+        custom_2: String(data.custom_2),
       });
 
     } catch (e) {
@@ -373,7 +373,7 @@ export default function CheckoutScreen({
           className="rounded-2xl p-4 space-y-2"
           style={{
             background: theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)",
-            border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)"}`,
+            border: `1px solid ${theme.isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)"}`,
           }}
         >
           <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.mutedColor }}>
@@ -388,8 +388,8 @@ export default function CheckoutScreen({
                     className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
                     style={{
                       background: theme.lightBg,
-                      color:      theme.textColor,
-                      border:     `1px solid ${theme.primary}30`,
+                      color: theme.textColor,
+                      border: `1px solid ${theme.primary}30`,
                     }}
                   >
                     {e.addedBy}
@@ -448,8 +448,8 @@ export default function CheckoutScreen({
               style={{ background: theme.pillBg, border: `1px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}` }}
             >
               {([
-                { value: "FULL" as const,         label: "Full Bill" },
-                { value: "ITEMIZED" as const,     label: "My Part" },
+                { value: "FULL" as const, label: "Full Bill" },
+                { value: "ITEMIZED" as const, label: "My Part" },
                 { value: "PROPORTIONAL" as const, label: "Split ÷" },
               ]).map((opt) => (
                 <button
@@ -458,7 +458,7 @@ export default function CheckoutScreen({
                   className="flex-1 py-2.5 text-[11px] font-black transition-all"
                   style={splitType === opt.value ? {
                     background: theme.lightBg,
-                    color:      theme.textColor,
+                    color: theme.textColor,
                   } : {
                     color: theme.mutedColor,
                   }}
@@ -619,7 +619,7 @@ export default function CheckoutScreen({
           className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           style={{
             background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
-            boxShadow:  loading ? "none" : `0 6px 28px ${theme.glowColor}`,
+            boxShadow: loading ? "none" : `0 6px 28px ${theme.glowColor}`,
           }}
         >
           {loading
@@ -710,26 +710,26 @@ export function PaidScreen({
   onAutoDownloadHandled,
   theme: customTheme,
 }: {
-  orderId:          number;
-  tableNumber:      string;
+  orderId: number;
+  tableNumber: string;
   confirmedEntries: CartEntry[];
-  settings:         StoreSettings;
-  isExpress:        boolean;
-  guestNickname:    string;
-  isGroupOrder:     boolean;
-  splitType:        SplitType;
-  myBill?:          GuestBill;
-  onDone:           (feedback: FeedbackData | null) => void;
-  autoDownload?:          boolean;
+  settings: StoreSettings;
+  isExpress: boolean;
+  guestNickname: string;
+  isGroupOrder: boolean;
+  splitType: SplitType;
+  myBill?: GuestBill;
+  onDone: (feedback: FeedbackData | null) => void;
+  autoDownload?: boolean;
   onAutoDownloadHandled?: () => void;
-  theme?:           ThemePalette;
+  theme?: ThemePalette;
 }) {
   const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
-  const [feedbackRating,  setFeedbackRating]  = useState(0);
-  const [dishRatings,     setDishRatings]     = useState<Record<number, number>>({});
+  const [feedbackRating, setFeedbackRating] = useState(0);
+  const [dishRatings, setDishRatings] = useState<Record<number, number>>({});
   const [feedbackComment, setFeedbackComment] = useState("");
-  const [downloading,     setDownloading]     = useState(false);
-  const [downloaded,      setDownloaded]      = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
 
   // Extract unique dishes ordered by this table/guest
   const uniqueOrderedItems = useMemo(() => {
@@ -765,10 +765,9 @@ export function PaidScreen({
           <div style="width: 30px; font-size: 11px; font-weight: 700; color: #94A3B8;">${i + 1}</div>
           <div style="flex: 1; padding-right: 16px;">
             <div style="font-size: 13.5px; font-weight: 800; color: #0F172A;">${e.item.name}</div>
-            ${
-              !isPersonalBill && (e.addedBy || guestNickname)
-                ? `<span style="display: inline-block; font-size: 9.5px; font-weight: 700; color: #475569; background: #E2E8F0; padding: 2px 8px; border-radius: 6px; margin-top: 3px;">Ordered by ${e.addedBy || guestNickname}</span>`
-                : ""
+            ${!isPersonalBill && (e.addedBy || guestNickname)
+              ? `<span style="display: inline-block; font-size: 9.5px; font-weight: 700; color: #475569; background: #E2E8F0; padding: 2px 8px; border-radius: 6px; margin-top: 3px;">Ordered by ${e.addedBy || guestNickname}</span>`
+              : ""
             }
           </div>
           <div style="width: 50px; text-align: center; font-size: 13px; font-weight: 800; color: #0F172A;">${e.qty}</div>
@@ -1035,19 +1034,19 @@ export function PaidScreen({
   }, []);
   const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
   const serviceCharge = totalSubtotal * (settings.serviceCharge / 100);
-  const tax           = totalSubtotal * (settings.taxRate / 100);
-  const expressFee    = isExpress ? settings.expressFee : 0;
-  const grandTotal    = totalSubtotal + serviceCharge + tax + expressFee;
+  const tax = totalSubtotal * (settings.taxRate / 100);
+  const expressFee = isExpress ? settings.expressFee : 0;
+  const grandTotal = totalSubtotal + serviceCharge + tax + expressFee;
 
   const isPersonalBill = isGroupOrder && splitType === "ITEMIZED" && !!myBill;
-  const displayEntries      = isPersonalBill ? myBill!.entries       : confirmedEntries;
-  const displaySubtotal     = isPersonalBill ? myBill!.subtotal      : totalSubtotal;
-  const displayServiceCharge= isPersonalBill ? myBill!.serviceCharge : serviceCharge;
-  const displayTax          = isPersonalBill ? myBill!.tax           : tax;
-  const displayExpressFee   = isPersonalBill ? myBill!.expressFee    : expressFee;
-  const displayTotal        = isPersonalBill ? myBill!.total         : grandTotal;
+  const displayEntries = isPersonalBill ? myBill!.entries : confirmedEntries;
+  const displaySubtotal = isPersonalBill ? myBill!.subtotal : totalSubtotal;
+  const displayServiceCharge = isPersonalBill ? myBill!.serviceCharge : serviceCharge;
+  const displayTax = isPersonalBill ? myBill!.tax : tax;
+  const displayExpressFee = isPersonalBill ? myBill!.expressFee : expressFee;
+  const displayTotal = isPersonalBill ? myBill!.total : grandTotal;
 
-  const now     = new Date();
+  const now = new Date();
   const dateStr = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   const timeStr = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -1161,7 +1160,7 @@ export function PaidScreen({
             className="w-full rounded-2xl p-4 space-y-4 font-poppins"
             style={{
               background: theme.isLight ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.03)",
-              border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}`,
+              border: `1px solid ${theme.isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.08)"}`,
             }}
           >
             {/* 1. Overall Dining Experience */}
@@ -1185,7 +1184,7 @@ export function PaidScreen({
                       strokeWidth={1.5}
                       style={{
                         color: star <= feedbackRating ? theme.textColor : (theme.isLight ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.18)"),
-                        fill:  star <= feedbackRating ? theme.textColor : "transparent",
+                        fill: star <= feedbackRating ? theme.textColor : "transparent",
                       }}
                     />
                   </button>
@@ -1212,7 +1211,7 @@ export function PaidScreen({
                         className="flex items-center justify-between gap-2.5 p-2 rounded-xl"
                         style={{
                           background: theme.isLight ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.03)",
-                          border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}`,
+                          border: `1px solid ${theme.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)"}`,
                         }}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -1255,7 +1254,7 @@ export function PaidScreen({
                                 strokeWidth={1.5}
                                 style={{
                                   color: s <= currentRating ? theme.textColor : (theme.isLight ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.20)"),
-                                  fill:  s <= currentRating ? theme.textColor : "transparent",
+                                  fill: s <= currentRating ? theme.textColor : "transparent",
                                 }}
                               />
                             </button>
@@ -1279,8 +1278,8 @@ export function PaidScreen({
                 className="w-full px-3.5 py-2.5 rounded-xl text-[12px] font-poppins outline-none resize-none"
                 style={{
                   background: theme.isLight ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.05)",
-                  border:     `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.09)"}`,
-                  color:      theme.headingColor,
+                  border: `1px solid ${theme.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.09)"}`,
+                  color: theme.headingColor,
                 }}
               />
             </div>
@@ -1301,17 +1300,17 @@ export function PaidScreen({
               onDone(
                 hasFeedback
                   ? {
-                      rating: feedbackRating || (itemRatings.length > 0 ? Math.round(itemRatings.reduce((a, b) => a + b.rating, 0) / itemRatings.length) : 5),
-                      comment: feedbackComment,
-                      itemRatings,
-                    }
+                    rating: feedbackRating || (itemRatings.length > 0 ? Math.round(itemRatings.reduce((a, b) => a + b.rating, 0) / itemRatings.length) : 5),
+                    comment: feedbackComment,
+                    itemRatings,
+                  }
                   : null,
               );
             }}
             className="w-full py-4 rounded-2xl text-[15px] font-black text-white active:scale-[0.98] transition-all font-poppins"
             style={{
               background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
-              boxShadow:  `0 6px 28px ${theme.glowColor}`,
+              boxShadow: `0 6px 28px ${theme.glowColor}`,
             }}
           >
             Done · Thank You!
