@@ -1122,7 +1122,7 @@ export default function CustomerMenuClient() {
   });
 
   // ── Zustand cart store ─────────────────────────────────────────────────────
-  const { setTableContext, setGuestContext, setNotes, setSessionId, resetOrder } = useCartStore();
+  const { setTableContext, setGuestContext, setNotes, setSessionId, resetOrder, orderStatus, orderId } = useCartStore();
 
   // ── Group order — real-time shared cart across table members ──────────────
   const {
@@ -1367,8 +1367,9 @@ export default function CustomerMenuClient() {
     return k === "ALL" ? avail.length : avail.filter((i) => i.category === k).length;
   };
 
-  // Group cart drives the badge total and per-card qty
+  // Group cart drives the badge total, subtotal, and per-card qty
   const totalQty = groupEntries.reduce((s, e) => s + e.qty, 0);
+  const groupSubtotal = groupEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
   const qtyFor   = (id: number) => {
     // Show only this member's qty on the menu card stepper
     const myNickname = session?.nickname;
@@ -1595,7 +1596,7 @@ export default function CustomerMenuClient() {
       </header>
 
       <motion.div
-        className="relative z-10 max-w-5xl mx-auto pt-4 space-y-5"
+        className="relative z-10 max-w-5xl mx-auto pt-4 space-y-5 pb-32"
         initial={{ y: 28, filter: "blur(8px)" }}
         animate={{ y: 0,  filter: "blur(0px)" }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
@@ -1798,6 +1799,104 @@ export default function CustomerMenuClient() {
         groupIsExpress={groupIsExpress}
         onToggleGroupExpress={toggleGroupExpress}
       />
+
+      {/* ── Floating Sticky Bottom Cart Bar ───────────────────────────────── */}
+      <AnimatePresence>
+        {!cartOpen && (totalQty > 0 || (orderId && (orderStatus === "confirmed" || orderStatus === "checkout"))) && (
+          <motion.div
+            className="fixed bottom-5 inset-x-4 max-w-md mx-auto z-30 pointer-events-auto"
+            initial={{ opacity: 0, y: 40, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 32, scale: 0.94 }}
+            transition={{ type: "spring", stiffness: 420, damping: 28 }}
+          >
+            <button
+              onClick={openCart}
+              className="w-full relative overflow-hidden flex items-center justify-between p-3 px-4 rounded-2xl shadow-2xl active:scale-[0.98] transition-all group select-none"
+              style={{
+                background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
+                boxShadow: `0 14px 36px ${theme.glowColor}, 0 2px 10px rgba(0,0,0,0.45)`,
+                border: `1px solid ${theme.primary}99`,
+              }}
+            >
+              {totalQty > 0 ? (
+                /* Active items in cart state */
+                <>
+                  <div className="flex items-center gap-3 relative z-10">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white bg-black/25 backdrop-blur-sm border border-white/15">
+                      <ShoppingCart className="w-5 h-5" strokeWidth={2.2} />
+                    </div>
+                    <div className="text-left">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-white/90">
+                          {totalQty} {totalQty === 1 ? "Item" : "Items"}
+                        </span>
+                        {groupIsExpress && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-400 text-amber-950">
+                            <Zap className="w-2.5 h-2.5 fill-amber-950" /> Express
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[15px] font-black text-white tabular-nums leading-tight">
+                        {lkr(groupSubtotal)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 relative z-10 px-3.5 py-2 rounded-xl bg-white/20 backdrop-blur-sm text-white text-[12.5px] font-black group-hover:bg-white/30 transition-colors">
+                    <span>View Cart</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" strokeWidth={2.5} />
+                  </div>
+                </>
+              ) : orderStatus === "checkout" ? (
+                /* Payment pending state */
+                <>
+                  <div className="flex items-center gap-3 relative z-10">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white bg-black/25 backdrop-blur-sm border border-white/15">
+                      <Receipt className="w-5 h-5" strokeWidth={2.2} />
+                    </div>
+                    <div className="text-left">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-white/90">
+                        Payment Pending
+                      </span>
+                      <div className="text-[13.5px] font-extrabold text-white leading-tight">
+                        Tap to settle your bill
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 relative z-10 px-3.5 py-2 rounded-xl bg-white/20 backdrop-blur-sm text-white text-[12.5px] font-black group-hover:bg-white/30 transition-colors">
+                    <span>Pay Bill</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" strokeWidth={2.5} />
+                  </div>
+                </>
+              ) : (
+                /* Order active / cooking state */
+                <>
+                  <div className="flex items-center gap-3 relative z-10">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white bg-black/25 backdrop-blur-sm border border-white/15">
+                      <Clock className="w-5 h-5" strokeWidth={2.2} />
+                    </div>
+                    <div className="text-left">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-white/90">
+                        Order #{orderId} Active
+                      </span>
+                      <div className="text-[13.5px] font-extrabold text-white leading-tight">
+                        Preparing in kitchen
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 relative z-10 px-3.5 py-2 rounded-xl bg-white/20 backdrop-blur-sm text-white text-[12.5px] font-black group-hover:bg-white/30 transition-colors">
+                    <span>View Order</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" strokeWidth={2.5} />
+                  </div>
+                </>
+              )}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ── Express Priority Real-time Toast ────────────────────────────── */}
       <AnimatePresence>
