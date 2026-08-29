@@ -241,7 +241,9 @@ export default function CheckoutScreen({
 
   const myBillIsPaid = paidBills.some((b) => b.nickname === guestNickname);
   const defaultSplit: SplitType =
-    controlledSplitType ?? (isGroupOrder && hasAlreadyPaid && !myBillIsPaid ? "ITEMIZED" : "FULL");
+    isGroupOrder && hasAlreadyPaid && !myBillIsPaid
+      ? "ITEMIZED"
+      : controlledSplitType ?? "FULL";
 
   const [splitType, setSplitTypeState] = useState<SplitType>(defaultSplit);
   function setSplitType(v: SplitType) {
@@ -250,10 +252,11 @@ export default function CheckoutScreen({
   }
 
   useEffect(() => {
-    if (defaultSplit !== "FULL") {
-      onSplitTypeChange?.(defaultSplit);
+    if (isGroupOrder && hasAlreadyPaid && !myBillIsPaid) {
+      setSplitTypeState("ITEMIZED");
+      onSplitTypeChange?.("ITEMIZED");
     }
-  }, []);
+  }, [hasAlreadyPaid, myBillIsPaid, isGroupOrder]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -805,18 +808,6 @@ export function PaidScreen({
   const [feedbackComment, setFeedbackComment] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
-
-  // Extract unique dishes ordered by this table/guest
-  const uniqueOrderedItems = useMemo(() => {
-    const map = new Map<number, (typeof confirmedEntries)[0]["item"]>();
-    for (const entry of confirmedEntries) {
-      if (entry.item && !map.has(entry.item.id)) {
-        map.set(entry.item.id, entry.item);
-      }
-    }
-    return Array.from(map.values());
-  }, [confirmedEntries]);
-
   const [downloadingFormat, setDownloadingFormat] = useState<"pdf" | "png" | null>(null);
 
   const totalSubtotal = confirmedEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
@@ -833,20 +824,44 @@ export function PaidScreen({
   const othersAlreadyPaidBills = paidBills.filter((b) => b.nickname !== guestNickname);
   const othersAlreadyPaid = othersAlreadyPaidBills.reduce((sum, b) => sum + b.total, 0);
 
-  const isPersonalBill = isGroupOrder && splitType === "ITEMIZED" && !!myBill;
-  const isPartialRemainingBill = !isPersonalBill && isGroupOrder && othersAlreadyPaid > 0;
-  const netTotalPaid = isPersonalBill
-    ? myBill!.total
-    : isPartialRemainingBill
-      ? Math.max(0, grandTotal - othersAlreadyPaid)
-      : grandTotal;
+  const settledNicknames = new Set(othersAlreadyPaidBills.map((b) => b.nickname));
+  const unpaidGuestBills = guestBills.filter((b) => !settledNicknames.has(b.nickname));
+  const isOnlyMyPartRemaining = unpaidGuestBills.length === 1 && unpaidGuestBills[0].nickname === guestNickname;
 
-  const displayEntries = isPersonalBill ? myBill!.entries : confirmedEntries;
-  const displaySubtotal = isPersonalBill ? myBill!.subtotal : totalSubtotal;
-  const displayServiceCharge = isPersonalBill ? myBill!.serviceCharge : serviceCharge;
-  const displayTax = isPersonalBill ? myBill!.tax : tax;
-  const displayExpressFee = isPersonalBill ? myBill!.expressFee : expressFee;
-  const displayTotal = netTotalPaid;
+  // A bill is personal if user chose ITEMIZED or if only this guest's part was remaining
+  const isPersonalBill = isGroupOrder && (splitType === "ITEMIZED" || isOnlyMyPartRemaining) && !!myBill;
+  const isPartialRemainingBill = !isPersonalBill && isGroupOrder && othersAlreadyPaid > 0;
+
+  // For remaining table bill with multiple unpaid members, display only the unpaid entries
+  const activeEntries = isGroupOrder && othersAlreadyPaid > 0
+    ? confirmedEntries.filter((e) => !settledNicknames.has(e.addedBy ?? guestNickname))
+    : confirmedEntries;
+
+  const activeSubtotal = activeEntries.reduce((s, e) => s + e.item.price * e.qty, 0);
+  const activeServiceCharge = activeSubtotal * (settings.serviceCharge / 100);
+  const activeTax = activeSubtotal * (settings.taxRate / 100);
+  const activeExpressFee = isExpress
+    ? (settings.expressFee / Math.max(1, guestBills.length)) * Math.max(1, unpaidGuestBills.length)
+    : 0;
+  const activeTotal = activeSubtotal + activeServiceCharge + activeTax + activeExpressFee;
+
+  const displayEntries = isPersonalBill ? myBill!.entries : (isPartialRemainingBill ? activeEntries : confirmedEntries);
+  const displaySubtotal = isPersonalBill ? myBill!.subtotal : (isPartialRemainingBill ? activeSubtotal : totalSubtotal);
+  const displayServiceCharge = isPersonalBill ? myBill!.serviceCharge : (isPartialRemainingBill ? activeServiceCharge : serviceCharge);
+  const displayTax = isPersonalBill ? myBill!.tax : (isPartialRemainingBill ? activeTax : tax);
+  const displayExpressFee = isPersonalBill ? myBill!.expressFee : (isPartialRemainingBill ? activeExpressFee : expressFee);
+  const displayTotal = isPersonalBill ? myBill!.total : (isPartialRemainingBill ? activeTotal : grandTotal);
+
+  // Extract unique dishes ordered by this table/guest (for dish ratings)
+  const uniqueOrderedItems = useMemo(() => {
+    const map = new Map<number, (typeof confirmedEntries)[0]["item"]>();
+    for (const entry of displayEntries) {
+      if (entry.item && !map.has(entry.item.id)) {
+        map.set(entry.item.id, entry.item);
+      }
+    }
+    return Array.from(map.values());
+  }, [displayEntries]);
 
   const now = new Date();
   const dateStr = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -927,16 +942,6 @@ export function PaidScreen({
         <div style="display: flex; justify-content: space-between; font-size: 12px; color: #B45309; font-weight: 800; margin-bottom: 6px;">
           <span>⚡ Express Priority Surcharge</span>
           <span>+Rs. ${displayExpressFee.toFixed(2)}</span>
-        </div>
-      `
-          : "";
-
-      const alreadyPaidRow =
-        isPartialRemainingBill
-          ? `
-        <div style="display: flex; justify-content: space-between; font-size: 12px; color: #16A34A; font-weight: 700; margin-top: 4px; padding-top: 6px; border-top: 1px dashed #E2E8F0;">
-          <span>Settled by other guests (${othersAlreadyPaidBills.map((b) => b.nickname).join(", ")})</span>
-          <span>−Rs. ${othersAlreadyPaid.toFixed(2)}</span>
         </div>
       `
           : "";
@@ -1033,7 +1038,6 @@ export function PaidScreen({
                   ${serviceChargeRow}
                   ${taxRow}
                   ${expressRow}
-                  ${alreadyPaidRow}
                 </div>
               </div>
 
