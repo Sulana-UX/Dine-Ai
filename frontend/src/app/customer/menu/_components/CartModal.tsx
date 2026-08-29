@@ -1093,18 +1093,16 @@ export default function CartModal({
     setSessionEnded(true);
   }
 
-  // Join the order tracking room as soon as an order is confirmed — NOT gated on
-  // the cart being open, so payment/session events (e.g. a peer paying the full
-  // bill) reach this customer even while they're browsing the menu with the
-  // cart closed. Also re-joins on socket reconnect (backend restart loses room
-  // membership).
+  // Join the order tracking room for any active order state — NOT gated on
+  // the cart being open, so payment/session events (e.g. counter payment confirmation)
+  // reach this customer even while waiting or browsing.
   useEffect(() => {
-    if (!socket || orderStatus !== "confirmed" || !orderId) return;
+    if (!socket || !orderId || orderStatus === "idle" || orderStatus === "cancelled") return;
     socket.emit("order:track", { orderId });
 
     const onReconnect = () => {
       const { orderId: oid, orderStatus: st } = useCartStore.getState();
-      if (oid && st === "confirmed") socket.emit("order:track", { orderId: oid });
+      if (oid && st !== "idle" && st !== "cancelled") socket.emit("order:track", { orderId: oid });
     };
     socket.on("connect", onReconnect);
     return () => { socket.off("connect", onReconnect); };
@@ -1177,19 +1175,16 @@ export default function CartModal({
     // Payment events
     const onPaymentConfirmed = ({ payerNickname, splitType: paidSplitType }: { payerNickname: string; splitType: string }) => {
       const myNickname = useCartStore.getState().guestNickname;
-      if (paidSplitType === "FULL" || payerNickname === myNickname) {
+      const isMe = (payerNickname || "").trim().toLowerCase() === (myNickname || "").trim().toLowerCase();
+      if (paidSplitType === "FULL" || isMe) {
         // Full bill paid, or I am the payer — go to paid screen.
-        // Also clear any sessionEnded flag a same-tick/out-of-order session:ended
-        // event may have already set — otherwise the render guard below
-        // (`orderStatus === "paid" && !sessionEnded`) suppresses PaidScreen and
-        // this guest gets bounced to the bare "session ended" screen with no
-        // way to download their bill.
         setOrderStatus("paid");
         setSessionEnded(false);
+        setCounterPaymentId(null);
         onGroupCartClearRef.current?.();
         // A peer paid the whole table's bill on their phone — let them know they
         // can download their own copy, even if their cart happens to be closed.
-        if (paidSplitType === "FULL" && payerNickname !== myNickname) {
+        if (paidSplitType === "FULL" && !isMe) {
           onTablePaidByOtherRef.current?.(payerNickname);
         }
       } else {
@@ -1202,11 +1197,16 @@ export default function CartModal({
       setCancelError("Payment failed. Please try again.");
     };
     const onSessionEnded = () => {
-      // All items across the table are now paid. If this customer hasn't already
-      // reached PaidScreen (e.g. they paid via "My Items" and the last peer just paid),
-      // jump straight to SessionEndedScreen so they can't return to the menu.
-      const { orderStatus: currentStatus } = useCartStore.getState();
-      if (currentStatus !== "paid" && currentStatus !== "idle") {
+      const { orderStatus: currentStatus, guestNickname: myNick, orderItems: ois } = useCartStore.getState();
+      if (currentStatus === "paid") return;
+      const myUnpaidItems = ois.filter((oi) =>
+        (oi.guestNickname || "").trim().toLowerCase() === (myNick || "").trim().toLowerCase() && !oi.isPaid,
+      );
+      if (myUnpaidItems.length === 0 && currentStatus !== "idle") {
+        setOrderStatus("paid");
+        setSessionEnded(false);
+        setCounterPaymentId(null);
+      } else if (currentStatus !== "idle") {
         setSessionEnded(true);
       }
     };
@@ -1440,6 +1440,14 @@ export default function CartModal({
                   <WaitingForWaiterScreen
                     key="waiting"
                     theme={theme}
+                    orderId={orderId}
+                    paymentId={counterPaymentId}
+                    guestNickname={guestNickname}
+                    onPaid={() => {
+                      setOrderStatus("paid");
+                      setSessionEnded(false);
+                      setCounterPaymentId(null);
+                    }}
                     onCancel={() => {
                       setCounterPaymentId(null);
                       setOrderStatus("checkout");

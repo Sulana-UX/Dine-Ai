@@ -735,8 +735,47 @@ export default function CheckoutScreen({
 
 // ── Waiting for waiter screen ─────────────────────────────────────────────────
 
-export function WaitingForWaiterScreen({ onCancel, theme: customTheme }: { onCancel: () => void; theme?: ThemePalette }) {
+export function WaitingForWaiterScreen({
+  orderId,
+  paymentId,
+  guestNickname,
+  onPaid,
+  onCancel,
+  theme: customTheme,
+}: {
+  orderId?: number | null;
+  paymentId?: number | null;
+  guestNickname?: string;
+  onPaid?: () => void;
+  onCancel: () => void;
+  theme?: ThemePalette;
+}) {
   const theme = customTheme ?? getThemePalette("SUNSET_ORANGE");
+
+  // Fallback poller in case WebSocket event is delayed or dropped
+  useEffect(() => {
+    if (!orderId || !onPaid) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/v1/payments/status/${orderId}`, { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const payments = await res.json();
+          if (Array.isArray(payments)) {
+            const myPayment = payments.find((p: { id: number; status: string; guestNickname?: string }) =>
+              (paymentId && p.id === paymentId) ||
+              ((p.guestNickname || "").trim().toLowerCase() === (guestNickname || "").trim().toLowerCase() && p.status !== "PENDING"),
+            );
+            if (myPayment && (myPayment.status === "COMPLETED" || myPayment.status === "PARTIAL")) {
+              clearInterval(interval);
+              onPaid();
+            }
+          }
+        }
+      } catch {}
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [orderId, paymentId, guestNickname, onPaid]);
+
   return (
     <motion.div
       key="waiting"
