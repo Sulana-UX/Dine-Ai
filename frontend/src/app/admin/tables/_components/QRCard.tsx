@@ -67,39 +67,83 @@ export default function QRCard({ table, hotelName, onUpdate, onDelete }: QRCardP
       const ctx  = out.getContext("2d")!;
       ctx.scale(SCALE, SCALE);
 
+      // Preload Aura logo for canvas rendering
+      const logoImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/aura-logo.png";
+      });
+
       // Background
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, W, H);
 
       // ── Header ────────────────────────────────────────────────────────────
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, W, 66);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, W, 68);
 
-      ctx.fillStyle = "#f97316";
-      ctx.beginPath();
-      ctx.roundRect(20, 18, 32, 32, 8);
-      ctx.fill();
+      // Aura Logo badge / image
+      if (logoImg && logoImg.naturalWidth > 0) {
+        const logoSize = 36;
+        const logoX = 18;
+        const logoY = 16;
+        
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(logoX, logoY, logoSize, logoSize, 8);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.clip();
+        
+        const aspect = logoImg.naturalWidth / logoImg.naturalHeight;
+        let dw = logoSize - 4;
+        let dh = logoSize - 4;
+        if (aspect > 1) {
+          dh = dw / aspect;
+        } else {
+          dw = dh * aspect;
+        }
+        const dx = logoX + (logoSize - dw) / 2;
+        const dy = logoY + (logoSize - dh) / 2;
+        ctx.drawImage(logoImg, dx, dy, dw, dh);
+        ctx.restore();
+      } else {
+        // Fallback stylish icon box
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.roundRect(18, 16, 36, 36, 8);
+        ctx.fill();
+      }
 
       ctx.textBaseline = "middle";
       ctx.textAlign    = "left";
-      ctx.font         = "900 17px system-ui,-apple-system,sans-serif";
+      ctx.font         = "900 16px system-ui,-apple-system,sans-serif";
       ctx.fillStyle    = "#ffffff";
-      ctx.fillText("Dine", 62, 35);
-      ctx.fillStyle = "#f97316";
-      ctx.fillText("AI", 62 + ctx.measureText("Dine").width, 35);
+      ctx.fillText("Aura", 62, 27);
 
-      ctx.font         = "700 8px system-ui,-apple-system,sans-serif";
+      ctx.font         = "800 8.5px system-ui,-apple-system,sans-serif";
+      ctx.fillStyle    = "#f59e0b";
+      ctx.fillText("LUXURY DINING", 62, 42);
+
+      ctx.font         = "700 7.5px system-ui,-apple-system,sans-serif";
       ctx.fillStyle    = "#94a3b8";
       ctx.textBaseline = "alphabetic";
-      ctx.fillText("SMART DINING EXPERIENCE", 20, 59);
+      ctx.fillText("SMART DINING EXPERIENCE", 18, 62);
 
       // ── Gold accent line ──────────────────────────────────────────────────
       const grad = ctx.createLinearGradient(0, 0, W, 0);
-      grad.addColorStop(0,   "#f97316");
-      grad.addColorStop(0.5, "#fbbf24");
-      grad.addColorStop(1,   "#f97316");
+      grad.addColorStop(0,   "#b45309");
+      grad.addColorStop(0.3, "#f59e0b");
+      grad.addColorStop(0.5, "#fef08a");
+      grad.addColorStop(0.7, "#f59e0b");
+      grad.addColorStop(1,   "#b45309");
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 66, W, 3);
+      ctx.fillRect(0, 68, W, 3);
 
       // ── Table label + number ──────────────────────────────────────────────
       ctx.textAlign = "center";
@@ -109,7 +153,7 @@ export default function QRCard({ table, hotelName, onUpdate, onDelete }: QRCardP
       ctx.fillText("TABLE", W / 2, 96);
 
       ctx.font      = "900 36px system-ui,-apple-system,sans-serif";
-      ctx.fillStyle = "#1e293b";
+      ctx.fillStyle = "#0f172a";
       ctx.fillText(String(table.tableNumber), W / 2, 138);
 
       // ── QR box ────────────────────────────────────────────────────────────
@@ -148,16 +192,16 @@ export default function QRCard({ table, hotelName, onUpdate, onDelete }: QRCardP
       ctx.lineTo(W, FOOT_Y);
       ctx.stroke();
 
-      ctx.fillStyle = "#f97316";
-      ctx.fillRect((W - 24) / 2, FOOT_Y + 10, 24, 1);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect((W - 24) / 2, FOOT_Y + 10, 24, 1.5);
 
-      ctx.font      = "600 10px system-ui,-apple-system,sans-serif";
+      ctx.font      = "700 9.5px system-ui,-apple-system,sans-serif";
       ctx.fillStyle = "#475569";
       ctx.fillText(hotelName.toUpperCase(), W / 2, FOOT_Y + 30);
 
       // ── Download ──────────────────────────────────────────────────────────
       const link = document.createElement("a");
-      link.download = `DineAI-Table-${table.tableNumber}.png`;
+      link.download = `Aura-Table-${table.tableNumber}.png`;
       link.href     = out.toDataURL("image/png");
       link.click();
     } finally {
@@ -172,37 +216,51 @@ export default function QRCard({ table, hotelName, onUpdate, onDelete }: QRCardP
       <div ref={printRef} className="flex flex-col" style={{ background: "#ffffff" }}>
 
         {/* Header — dark luxury bar */}
-        <div style={{ background: "#1e293b", padding: "18px 20px 14px" }}>
+        <div style={{ background: "#0f172a", padding: "16px 18px 14px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{
-              width: 32, height: 32, borderRadius: 8,
-              background: "#f97316",
+              width: 36, height: 36, borderRadius: 8,
+              background: "rgba(255, 255, 255, 0.08)",
+              border: "1px solid rgba(255, 255, 255, 0.15)",
               display: "flex", alignItems: "center", justifyContent: "center",
               flexShrink: 0,
+              overflow: "hidden",
             }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
-              </svg>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/aura-logo.png"
+                alt="Aura"
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
+              />
             </div>
-            <div style={{ lineHeight: 1 }}>
-              <span style={{ fontSize: 17, fontWeight: 900, color: "#ffffff", letterSpacing: "-0.02em" }}>Dine</span>
-              <span style={{ fontSize: 17, fontWeight: 900, color: "#f97316", letterSpacing: "-0.02em" }}>AI</span>
+            <div style={{ lineHeight: 1.15 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
+                <span style={{ fontSize: 16, fontWeight: 900, color: "#ffffff", letterSpacing: "-0.01em" }}>
+                  Aura
+                </span>
+                <span style={{ fontSize: 9, fontWeight: 800, color: "#f59e0b", letterSpacing: "0.12em", textTransform: "uppercase" }}>
+                  Luxury
+                </span>
+              </div>
+              <p style={{ fontSize: 8.5, fontWeight: 700, color: "#f59e0b", letterSpacing: "0.14em", textTransform: "uppercase", marginTop: 1 }}>
+                Dining
+              </p>
             </div>
           </div>
-          <p style={{ fontSize: 9, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.22em", textTransform: "uppercase", marginTop: 8 }}>
+          <p style={{ fontSize: 8, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.22em", textTransform: "uppercase", marginTop: 8 }}>
             Smart Dining Experience
           </p>
         </div>
 
         {/* Gold accent line */}
-        <div style={{ height: 3, background: "linear-gradient(90deg, #f97316 0%, #fbbf24 50%, #f97316 100%)" }} />
+        <div style={{ height: 3, background: "linear-gradient(90deg, #b45309 0%, #f59e0b 35%, #fef08a 50%, #f59e0b 65%, #b45309 100%)" }} />
 
         {/* Body */}
         <div style={{ padding: "20px 20px 16px", textAlign: "center", background: "#ffffff" }}>
           <p style={{ fontSize: 9, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.28em", textTransform: "uppercase", marginBottom: 4 }}>
             Table
           </p>
-          <p style={{ fontSize: 36, fontWeight: 900, color: "#1e293b", letterSpacing: "-0.03em", lineHeight: 1, marginBottom: 16 }}>
+          <p style={{ fontSize: 36, fontWeight: 900, color: "#0f172a", letterSpacing: "-0.03em", lineHeight: 1, marginBottom: 16 }}>
             {table.tableNumber}
           </p>
 
@@ -238,8 +296,8 @@ export default function QRCard({ table, hotelName, onUpdate, onDelete }: QRCardP
 
         {/* Footer */}
         <div style={{ background: "#f8fafc", borderTop: "1px solid #f1f5f9", padding: "10px 20px", textAlign: "center" }}>
-          <div style={{ width: 24, height: 1, background: "#f97316", margin: "0 auto 6px" }} />
-          <p style={{ fontSize: 10, fontWeight: 600, color: "#475569", letterSpacing: "0.12em", textTransform: "uppercase" }}>
+          <div style={{ width: 24, height: 1.5, background: "#f59e0b", margin: "0 auto 6px", borderRadius: 1 }} />
+          <p style={{ fontSize: 9.5, fontWeight: 700, color: "#475569", letterSpacing: "0.14em", textTransform: "uppercase" }}>
             {hotelName}
           </p>
         </div>
