@@ -422,7 +422,6 @@ export default function WaiterDashboard() {
           <RequestsView
             calls={callQueue}
             bills={billQueue}
-            tables={tables}
             now={now}
             onAnswerCall={handleAnswerCall}
             onAnswerAllCalls={handleAnswerAllCalls}
@@ -430,8 +429,6 @@ export default function WaiterDashboard() {
             onConfirmPayment={confirmCounterPayment}
             onAcknowledgeBill={respondToBill}
             onDismissBill={handleDismissBill}
-            onMarkItemServed={markItemServed}
-            onMarkServed={markAsServed}
             onRefresh={refresh}
           />
         )}
