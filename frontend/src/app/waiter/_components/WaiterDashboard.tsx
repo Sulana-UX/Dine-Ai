@@ -3,7 +3,17 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { LayoutGrid, PackageCheck, ClipboardList, UtensilsCrossed, UserCircle2, LogOut, ChevronDown } from "lucide-react";
+import {
+  LayoutGrid,
+  PackageCheck,
+  ClipboardList,
+  UtensilsCrossed,
+  UserCircle2,
+  BellRing,
+  PhoneCall,
+  LogOut,
+  ChevronDown,
+} from "lucide-react";
 import { profileService, type UserProfile } from "@/app/admin/profile/_services/profile.service";
 
 import { ThemeToggle } from "@/providers/ThemeProvider";
@@ -14,11 +24,11 @@ import { useWaiterSocket }     from "../_hooks/useWaiterSocket";
 import { waiterService }       from "../_services/waiter.service";
 
 import { BottomNav }           from "./BottomNav";
-import { IncomingCallModal }   from "./IncomingCallModal";
-import { BillRequestModal }    from "./BillRequestModal";
 import type { ActiveView, NavItem } from "./BottomNav";
 import type { BillRequest, CallRequest } from "../_hooks/useWaiterSocket";
 import { TableOverviewView }  from "./TableOverviewView";
+import { RequestsView }       from "./RequestsView";
+import { RequestToastBanner } from "./RequestToastBanner";
 import { CompletedOrdersView } from "./CompletedOrdersView";
 import { MyOrdersView }       from "./MyOrdersView";
 import { MenuStatusView }     from "./MenuStatusView";
@@ -69,6 +79,7 @@ function useNow() {
 
 const PAGE_TITLE: Record<ActiveView, string> = {
   "table-overview": "Table Overview",
+  "requests":       "Requests & Calls",
   "completed":      "Completed Orders",
   "my-orders":      "My Orders",
   "menu-status":    "Menu Status",
@@ -113,13 +124,15 @@ export default function WaiterDashboard() {
 
   const { allTables: tables, myTables, status: fetchStatus, error: fetchError, refresh, fetchOnce } = useWaiterLiveTables();
 
-  const [activeView, setActiveView] = useState<ActiveView>("my-orders");
-  const [callQueue,  setCallQueue]  = useState<CallRequest[]>([]);
-  const [billQueue,  setBillQueue]  = useState<BillRequest[]>([]);
+  const [activeView,     setActiveView]     = useState<ActiveView>("my-orders");
+  const [callQueue,      setCallQueue]      = useState<CallRequest[]>([]);
+  const [billQueue,      setBillQueue]      = useState<BillRequest[]>([]);
+  const [toastDismissed, setToastDismissed] = useState(false);
 
   const { respondToCall, respondToBill } = useWaiterSocket({
     onRefresh: fetchOnce,
     onCall: (req) => {
+      setToastDismissed(false);
       setCallQueue((prev) => {
         const idx = prev.findIndex((c) => c.tableNumber === req.tableNumber);
         if (idx >= 0) {
@@ -134,7 +147,14 @@ export default function WaiterDashboard() {
         return [...prev, req];
       });
     },
-    onBillRequest: (req) => setBillQueue((q) => [...q, req]),
+    onBillRequest: (req) => {
+      setToastDismissed(false);
+      setBillQueue((q) => {
+        const idx = q.findIndex((b) => b.paymentId === req.paymentId);
+        if (idx >= 0) return q;
+        return [...q, req];
+      });
+    },
   });
 
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -151,6 +171,10 @@ export default function WaiterDashboard() {
 
   const handleDismissCall = useCallback((tableNumber: string) => {
     setCallQueue((prev) => prev.filter((c) => c.tableNumber !== tableNumber));
+  }, []);
+
+  const handleDismissBill = useCallback((paymentId: number) => {
+    setBillQueue((prev) => prev.filter((b) => b.paymentId !== paymentId));
   }, []);
 
   const markAsServed = useCallback(async (tableId: string) => {
@@ -181,10 +205,15 @@ export default function WaiterDashboard() {
 
   const confirmCounterPayment = useCallback(async (paymentId: number, amountTendered: number) => {
     await waiterService.confirmCounterPayment(paymentId, amountTendered);
+    handleDismissBill(paymentId);
     void fetchOnce();
-  }, [fetchOnce]);
+  }, [fetchOnce, handleDismissBill]);
 
   // ── Computed data ─────────────────────────────────────────────────────────
+
+  const totalPendingRequests = useMemo(() => {
+    return callQueue.length + billQueue.length;
+  }, [callQueue.length, billQueue.length]);
 
   const stats = useMemo(() => {
     const counts: Record<TableStatus, number> = { AVAILABLE: 0, SEATED: 0, ORDERED: 0, PREPARING: 0, READY: 0, PAID: 0 };
@@ -211,11 +240,11 @@ export default function WaiterDashboard() {
 
   const NAV_ITEMS: NavItem[] = useMemo(() => [
     { key: "table-overview", label: "Overview",  icon: LayoutGrid                                                    },
-    { key: "completed",      label: "Completed", icon: PackageCheck                                                  },
+    { key: "requests",       label: "Requests",  icon: BellRing,     badge: totalPendingRequests                     },
     { key: "my-orders",      label: "My Orders", icon: ClipboardList, center: true                                   },
-    { key: "menu-status",    label: "Menu",      icon: UtensilsCrossed                                               },
+    { key: "completed",      label: "Completed", icon: PackageCheck                                                  },
     { key: "profile",        label: "Profile",   icon: UserCircle2                                                   },
-  ], []);
+  ], [totalPendingRequests]);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -389,6 +418,24 @@ export default function WaiterDashboard() {
           />
         )}
 
+        {activeView === "requests" && (
+          <RequestsView
+            calls={callQueue}
+            bills={billQueue}
+            tables={tables}
+            now={now}
+            onAnswerCall={handleAnswerCall}
+            onAnswerAllCalls={handleAnswerAllCalls}
+            onDismissCall={handleDismissCall}
+            onConfirmPayment={confirmCounterPayment}
+            onAcknowledgeBill={respondToBill}
+            onDismissBill={handleDismissBill}
+            onMarkItemServed={markItemServed}
+            onMarkServed={markAsServed}
+            onRefresh={refresh}
+          />
+        )}
+
         {activeView === "completed" && <CompletedOrdersView />}
 
         {activeView === "my-orders" && (
@@ -412,25 +459,15 @@ export default function WaiterDashboard() {
       {/* ── Fixed bottom navigation ──────────────────────────────────────── */}
       <BottomNav active={activeView} onChange={setActiveView} items={NAV_ITEMS} />
 
-      {/* ── Incoming calls queue overlay & floating dock ────────────────── */}
-      {callQueue.length > 0 && (
-        <IncomingCallModal
-          calls={callQueue}
-          onAnswer={handleAnswerCall}
-          onAnswerAll={handleAnswerAllCalls}
-          onDismiss={handleDismissCall}
-        />
-      )}
-
-      {/* ── Counter payment request overlay & floating dock ─────────────── */}
-      {billQueue.length > 0 && (
-        <BillRequestModal
-          request={billQueue[0]}
-          queueCount={billQueue.length}
-          hasActiveCalls={callQueue.length > 0}
-          onAcknowledge={() => respondToBill(billQueue[0].tableNumber, billQueue[0].paymentId)}
-          onConfirm={confirmCounterPayment}
-          onDismiss={() => setBillQueue((q) => q.slice(1))}
+      {/* ── Slide-in Non-Blocking Toast Alert when on other views ────────── */}
+      {activeView !== "requests" && !toastDismissed && (callQueue.length > 0 || billQueue.length > 0) && (
+        <RequestToastBanner
+          latestCall={callQueue[callQueue.length - 1] ?? null}
+          latestBill={billQueue[billQueue.length - 1] ?? null}
+          totalPending={callQueue.length + billQueue.length}
+          onOpenRequests={() => setActiveView("requests")}
+          onAnswerCall={handleAnswerCall}
+          onDismiss={() => setToastDismissed(true)}
         />
       )}
     </div>

@@ -5,6 +5,7 @@ import type { ElementType } from "react";
 
 export type ActiveView =
   | "table-overview"
+  | "requests"
   | "completed"
   | "my-orders"
   | "menu-status"
