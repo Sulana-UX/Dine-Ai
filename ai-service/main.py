@@ -8,13 +8,23 @@ from pydantic import BaseModel, Field
 
 load_dotenv()
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if not GEMINI_API_KEY:
-    raise RuntimeError("GEMINI_API_KEY is not set!")
-
-client = genai.Client(api_key=GEMINI_API_KEY)
+def get_gemini_client():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured on server.")
+    return genai.Client(api_key=api_key)
 
 app = FastAPI(title="DineAI AI Service")
+
+@app.get("/")
+@app.get("/health")
+def health_check():
+    return {
+        "status": "online",
+        "service": "DineAI AI Service",
+        "docs": "/docs",
+        "gemini_configured": bool(os.getenv("GEMINI_API_KEY"))
+    }
 
 # ── Schemas ────────────────────────────────────────────────────────────────────
 
@@ -71,6 +81,7 @@ Description: {req.description}
 Return JSON only with keys: aiTags (list), timeSlots (list), weatherTags (list)."""
 
     try:
+        client = get_gemini_client()
         response = client.models.generate_content(
             model="gemini-2.5-flash",
             contents=prompt,
@@ -126,6 +137,7 @@ async def recommend(req: RecommendRequest) -> RecommendResponse:
     )
 
     try:
+        client = get_gemini_client()
         response = client.models.generate_content(
             model="gemini-2.5-flash",
             contents=prompt,
@@ -191,6 +203,7 @@ async def upsell(req: UpsellRequest) -> UpsellResponse:
     )
 
     try:
+        client = get_gemini_client()
         response = client.models.generate_content(
             model="gemini-2.5-flash",
             contents=prompt,
@@ -209,11 +222,6 @@ async def upsell(req: UpsellRequest) -> UpsellResponse:
         return UpsellResponse(suggestions=suggestions)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Gemini error: {str(e)}")
-
-
-@app.get("/health")
-async def health():
-    return {"status": "ok"}
 
 
 # ── Sales forecast ────────────────────────────────────────────────────────────
