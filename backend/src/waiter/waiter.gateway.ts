@@ -83,8 +83,10 @@ export class WaiterGateway implements OnGatewayInit, OnGatewayConnection {
    * Push an incoming-call notification ONLY to the assigned waiter.
    * Falls back to all connected waiters if no one has been assigned yet.
    */
-  async broadcastCall(tableNumber: string): Promise<void> {
-    this.logger.log(`Incoming call from table ${tableNumber}`);
+  async broadcastCall(tableNumber: string, nickname?: string): Promise<void> {
+    this.logger.log(
+      `Incoming call from table ${tableNumber}${nickname ? ` by ${nickname}` : ''}`,
+    );
 
     const rows = await this.prisma.db.$queryRaw<
       { assignedWaiterIds: number[] }[]
@@ -96,16 +98,19 @@ export class WaiterGateway implements OnGatewayInit, OnGatewayConnection {
     `;
 
     const assignedIds = rows[0]?.assignedWaiterIds ?? [];
+    const payload = {
+      tableNumber,
+      nickname,
+      timestamp: Date.now(),
+    };
 
     if (assignedIds.length === 0) {
-      this.server.emit('waiter:incoming_call', { tableNumber });
+      this.server.emit('waiter:incoming_call', payload);
       return;
     }
 
     for (const id of assignedIds) {
-      this.server
-        .to(`waiter:${id}`)
-        .emit('waiter:incoming_call', { tableNumber });
+      this.server.to(`waiter:${id}`).emit('waiter:incoming_call', payload);
     }
   }
 

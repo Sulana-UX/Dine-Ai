@@ -5,13 +5,15 @@ import { Banknote, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 import type { BillRequest } from "../_hooks/useWaiterSocket";
 
 interface Props {
-  request:       BillRequest;
-  onAcknowledge: () => void;
-  onConfirm:     (paymentId: number, amountTendered: number) => Promise<void>;
-  onDismiss:     () => void;
+  request:        BillRequest;
+  queueCount?:    number;
+  hasActiveCalls?: boolean;
+  onAcknowledge:  () => void;
+  onConfirm:      (paymentId: number, amountTendered: number) => Promise<void>;
+  onDismiss:      () => void;
 }
 
-export function BillRequestModal({ request, onAcknowledge, onConfirm, onDismiss }: Props) {
+export function BillRequestModal({ request, queueCount, hasActiveCalls, onAcknowledge, onConfirm, onDismiss }: Props) {
   const [acknowledged, setAcknowledged] = useState(false);
   const [minimized,    setMinimized]    = useState(false);
   const [tendered,     setTendered]     = useState("");
@@ -54,13 +56,14 @@ export function BillRequestModal({ request, onAcknowledge, onConfirm, onDismiss 
   /* ── Minimized chip ─────────────────────────────────────────────────────── */
   if (minimized) {
     return (
-      <div className="fixed bottom-24 left-0 right-0 z-[999] flex justify-center px-4 pointer-events-none">
+      <div
+        className={`fixed ${hasActiveCalls ? "bottom-40" : "bottom-24"} left-0 right-0 z-[998] flex justify-center px-4 pointer-events-none transition-all duration-300`}
+      >
         <div
-          className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl"
+          className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl backdrop-blur-xl border border-amber-500/40"
           style={{
-            background: "linear-gradient(135deg, #1a0f00 0%, #0d0a00 100%)",
-            border: "1px solid rgba(251,191,36,0.30)",
-            boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(251,191,36,0.12)",
+            background: "linear-gradient(135deg, rgba(26,15,0,0.95) 0%, rgba(13,10,0,0.98) 100%)",
+            boxShadow: "0 12px 36px rgba(0,0,0,0.6), 0 0 20px rgba(251,191,36,0.18)",
           }}
         >
           {/* Icon */}
@@ -76,8 +79,13 @@ export function BillRequestModal({ request, onAcknowledge, onConfirm, onDismiss 
             onClick={() => setMinimized(false)}
             className="flex flex-col items-start leading-tight text-left"
           >
-            <span className="text-[12px] font-black" style={{ color: "rgba(251,191,36,0.90)" }}>
+            <span className="text-[12px] font-black flex items-center gap-1.5" style={{ color: "rgba(251,191,36,0.90)" }}>
               Table {request.tableNumber} · {acknowledged ? "Heading over" : "Counter Payment"}
+              {queueCount && queueCount > 1 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-500/25 text-[10px] text-amber-200">
+                  +{queueCount - 1} more
+                </span>
+              )}
             </span>
             <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.45)" }}>
               Rs. {amountDue.toFixed(2)} — tap to {acknowledged ? "collect payment" : "expand"}
@@ -89,6 +97,7 @@ export function BillRequestModal({ request, onAcknowledge, onConfirm, onDismiss 
             onClick={() => setMinimized(false)}
             className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-full"
             style={{ background: "rgba(255,255,255,0.06)" }}
+            aria-label="Expand bill request"
           >
             <ChevronUp className="w-4 h-4" style={{ color: "rgba(255,255,255,0.40)" }} />
           </button>
@@ -100,12 +109,17 @@ export function BillRequestModal({ request, onAcknowledge, onConfirm, onDismiss 
   /* ── Full modal ─────────────────────────────────────────────────────────── */
   return (
     <div
-      className="fixed inset-0 z-[999] flex flex-col items-center justify-between"
+      className="fixed inset-0 z-[998] flex flex-col items-center justify-between"
       style={{ background: "linear-gradient(180deg, #0d0a00 0%, #1a0f00 60%, #0d0500 100%)" }}
     >
       {/* Top bar */}
       <div className="w-full flex flex-col items-center pt-16 px-6">
-        <div className="w-full flex justify-end mb-2">
+        <div className="w-full flex justify-between items-center mb-2">
+          {queueCount && queueCount > 1 ? (
+            <span className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
+              Queue: 1 of {queueCount}
+            </span>
+          ) : <div />}
           <button
             onClick={() => setMinimized(true)}
             className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors"

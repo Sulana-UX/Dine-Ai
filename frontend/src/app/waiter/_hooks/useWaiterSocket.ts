@@ -11,6 +11,13 @@ function getToken(): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+export interface CallRequest {
+  id:          string;
+  tableNumber: string;
+  nickname?:   string;
+  timestamp:   number;
+}
+
 export interface BillRequest {
   tableNumber: string;
   orderId:     number;
@@ -20,7 +27,7 @@ export interface BillRequest {
 
 interface UseWaiterSocketOptions {
   onRefresh:      () => void;
-  onCall?:        (tableNumber: string) => void;
+  onCall?:        (req: CallRequest) => void;
   onItemReady?:   (tableNumber: string) => void;
   onBillRequest?: (req: BillRequest) => void;
 }
@@ -52,17 +59,25 @@ export function useWaiterSocket(options: UseWaiterSocketOptions): {
       optionsRef.current.onRefresh();
     });
 
-    socket.on("waiter:incoming_call", ({ tableNumber }: { tableNumber: string }) => {
+    socket.on("waiter:incoming_call", (payload: { tableNumber: string; nickname?: string; timestamp?: number }) => {
+      const callReq: CallRequest = {
+        id:          `${payload.tableNumber}-${payload.timestamp ?? Date.now()}`,
+        tableNumber: payload.tableNumber,
+        nickname:    payload.nickname,
+        timestamp:   payload.timestamp ?? Date.now(),
+      };
+
       // Send device notification with distinctive vibration
+      const callerText = payload.nickname ? ` (${payload.nickname})` : "";
       sendStaffNotification({
-        title: `🛎️ Table ${tableNumber} is Calling!`,
-        body: `Customer at Table ${tableNumber} requested assistance.`,
-        tag: `waiter-call-${tableNumber}`,
+        title: `🛎️ Table ${payload.tableNumber}${callerText} is Calling!`,
+        body: `Customer at Table ${payload.tableNumber} requested assistance.`,
+        tag: `waiter-call-${payload.tableNumber}`,
         url: "/waiter",
         vibrate: [350, 150, 350, 150, 600],
         requireInteraction: true,
       });
-      optionsRef.current.onCall?.(tableNumber);
+      optionsRef.current.onCall?.(callReq);
     });
 
     socket.on("waiter:item_ready", ({ tableNumber }: { tableNumber: string }) => {

@@ -485,7 +485,7 @@ export class GroupOrderGateway implements OnGatewayDisconnect {
       `[group:call_waiter] table ${payload.tableNumber} · "${payload.nickname}"`,
     );
     void this.waiterGateway
-      .broadcastCall(payload.tableNumber)
+      .broadcastCall(payload.tableNumber, payload.nickname)
       .catch((err: unknown) =>
         this.logger.warn(
           `broadcastCall failed: ${err instanceof Error ? err.message : String(err)}`,

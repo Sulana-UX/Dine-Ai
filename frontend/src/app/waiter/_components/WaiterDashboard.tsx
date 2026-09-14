@@ -17,7 +17,7 @@ import { BottomNav }           from "./BottomNav";
 import { IncomingCallModal }   from "./IncomingCallModal";
 import { BillRequestModal }    from "./BillRequestModal";
 import type { ActiveView, NavItem } from "./BottomNav";
-import type { BillRequest }    from "../_hooks/useWaiterSocket";
+import type { BillRequest, CallRequest } from "../_hooks/useWaiterSocket";
 import { TableOverviewView }  from "./TableOverviewView";
 import { CompletedOrdersView } from "./CompletedOrdersView";
 import { MyOrdersView }       from "./MyOrdersView";
@@ -113,17 +113,45 @@ export default function WaiterDashboard() {
 
   const { allTables: tables, myTables, status: fetchStatus, error: fetchError, refresh, fetchOnce } = useWaiterLiveTables();
 
-  const [activeView,    setActiveView]    = useState<ActiveView>("my-orders");
-  const [incomingCall,  setIncomingCall]  = useState<string | null>(null);
-  const [billQueue,     setBillQueue]     = useState<BillRequest[]>([]);
+  const [activeView, setActiveView] = useState<ActiveView>("my-orders");
+  const [callQueue,  setCallQueue]  = useState<CallRequest[]>([]);
+  const [billQueue,  setBillQueue]  = useState<BillRequest[]>([]);
 
   const { respondToCall, respondToBill } = useWaiterSocket({
-    onRefresh:      fetchOnce,
-    onCall:         (tableNumber) => setIncomingCall(tableNumber),
-    onBillRequest:  (req) => setBillQueue((q) => [...q, req]),
+    onRefresh: fetchOnce,
+    onCall: (req) => {
+      setCallQueue((prev) => {
+        const idx = prev.findIndex((c) => c.tableNumber === req.tableNumber);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = {
+            ...copy[idx],
+            timestamp: req.timestamp,
+            nickname: req.nickname ?? copy[idx].nickname,
+          };
+          return copy;
+        }
+        return [...prev, req];
+      });
+    },
+    onBillRequest: (req) => setBillQueue((q) => [...q, req]),
   });
 
   // ── Actions ───────────────────────────────────────────────────────────────
+
+  const handleAnswerCall = useCallback((tableNumber: string) => {
+    respondToCall(tableNumber);
+    setCallQueue((prev) => prev.filter((c) => c.tableNumber !== tableNumber));
+  }, [respondToCall]);
+
+  const handleAnswerAllCalls = useCallback(() => {
+    callQueue.forEach((c) => respondToCall(c.tableNumber));
+    setCallQueue([]);
+  }, [callQueue, respondToCall]);
+
+  const handleDismissCall = useCallback((tableNumber: string) => {
+    setCallQueue((prev) => prev.filter((c) => c.tableNumber !== tableNumber));
+  }, []);
 
   const markAsServed = useCallback(async (tableId: string) => {
     const table = tables.find((t) => t.id === tableId);
@@ -137,8 +165,19 @@ export default function WaiterDashboard() {
     finally { void fetchOnce(); }
   }, [fetchOnce]);
 
-  const ackWaiterCall  = useCallback(() => { refresh(); }, [refresh]);
-  const requestBill    = useCallback(() => { refresh(); }, [refresh]);
+  const ackWaiterCall = useCallback((tableId?: string) => {
+    if (tableId) {
+      const table = tables.find((t) => t.id === tableId || String(t.tableNumber) === tableId);
+      if (table) {
+        const tNum = String(table.tableNumber);
+        respondToCall(tNum);
+        setCallQueue((prev) => prev.filter((c) => c.tableNumber !== tNum));
+      }
+    }
+    refresh();
+  }, [tables, respondToCall, refresh]);
+
+  const requestBill = useCallback(() => { refresh(); }, [refresh]);
 
   const confirmCounterPayment = useCallback(async (paymentId: number, amountTendered: number) => {
     await waiterService.confirmCounterPayment(paymentId, amountTendered);
@@ -373,21 +412,22 @@ export default function WaiterDashboard() {
       {/* ── Fixed bottom navigation ──────────────────────────────────────── */}
       <BottomNav active={activeView} onChange={setActiveView} items={NAV_ITEMS} />
 
-      {/* ── Incoming call overlay ────────────────────────────────────────── */}
-      {incomingCall && (
+      {/* ── Incoming calls queue overlay & floating dock ────────────────── */}
+      {callQueue.length > 0 && (
         <IncomingCallModal
-          tableNumber={incomingCall}
-          onAnswer={() => {
-            respondToCall(incomingCall);
-            setIncomingCall(null);
-          }}
+          calls={callQueue}
+          onAnswer={handleAnswerCall}
+          onAnswerAll={handleAnswerAllCalls}
+          onDismiss={handleDismissCall}
         />
       )}
 
-      {/* ── Counter payment request overlay ─────────────────────────────── */}
-      {billQueue.length > 0 && !incomingCall && (
+      {/* ── Counter payment request overlay & floating dock ─────────────── */}
+      {billQueue.length > 0 && (
         <BillRequestModal
           request={billQueue[0]}
+          queueCount={billQueue.length}
+          hasActiveCalls={callQueue.length > 0}
           onAcknowledge={() => respondToBill(billQueue[0].tableNumber, billQueue[0].paymentId)}
           onConfirm={confirmCounterPayment}
           onDismiss={() => setBillQueue((q) => q.slice(1))}
