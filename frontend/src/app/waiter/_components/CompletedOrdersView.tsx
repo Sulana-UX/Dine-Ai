@@ -1,9 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import {
-  CheckCircle2, Clock, PackageCheck, ChevronDown, Hash, Loader2, WifiOff, RefreshCw,
-  Users, Receipt, CreditCard, Wallet, ShoppingBag,
+  CheckCircle2,
+  Clock,
+  PackageCheck,
+  ChevronDown,
+  Hash,
+  Loader2,
+  WifiOff,
+  RefreshCw,
+  Users,
+  Receipt,
+  CreditCard,
+  Wallet,
+  ShoppingBag,
+  Coins,
+  TrendingUp,
+  Utensils,
+  Sparkles,
 } from "lucide-react";
 import type { CompletedOrder } from "@/types";
 import { formatCurrency } from "@/lib/utils";
@@ -21,8 +36,6 @@ function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
-// ── Guest nickname → color, deterministic hash so the same guest keeps the
-// same identity color across the collapsed avatar stack and item chips.
 const GUEST_PALETTE = [
   { bg: "bg-orange-100 dark:bg-orange-900/30",   text: "text-orange-700 dark:text-orange-400",   ring: "ring-orange-200 dark:ring-orange-800/40"   },
   { bg: "bg-blue-100 dark:bg-blue-900/30",       text: "text-blue-700 dark:text-blue-400",       ring: "ring-blue-200 dark:ring-blue-800/40"       },
@@ -46,21 +59,24 @@ function initials(name: string): string {
 const METHOD_LABEL: Record<string, string> = {
   CARD:    "Card",
   WALLET:  "Wallet",
-  COUNTER: "Counter",
+  COUNTER: "Cash / Counter",
 };
 
 function MethodIcon({ method }: { method: string }) {
-  if (method === "CARD")   return <CreditCard className="w-3 h-3" strokeWidth={2.25} />;
-  if (method === "WALLET") return <Wallet className="w-3 h-3" strokeWidth={2.25} />;
-  return <ShoppingBag className="w-3 h-3" strokeWidth={2.25} />;
+  if (method === "CARD")   return <CreditCard className="w-3.5 h-3.5" strokeWidth={2} />;
+  if (method === "WALLET") return <Wallet className="w-3.5 h-3.5" strokeWidth={2} />;
+  return <Coins className="w-3.5 h-3.5" strokeWidth={2} />;
 }
+
+export type CompletedFilter = "all" | "counter" | "card";
 
 export function CompletedOrdersView() {
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(new Date()));
-  const [orders, setOrders]     = useState<CompletedOrder[]>([]);
-  const [status, setStatus]     = useState<"loading" | "ready" | "error">("loading");
-  const [error, setError]       = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [orders, setOrders]             = useState<CompletedOrder[]>([]);
+  const [status, setStatus]             = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError]               = useState<string | null>(null);
+  const [expandedId, setExpandedId]     = useState<string | null>(null);
+  const [filter, setFilter]             = useState<CompletedFilter>("all");
 
   const load = useCallback(async (date: string) => {
     setStatus("loading");
@@ -77,60 +93,189 @@ export function CompletedOrdersView() {
 
   useEffect(() => { void load(selectedDate); }, [selectedDate, load]);
 
+  // Metrics
+  const totalRevenue = useMemo(() => {
+    return orders.reduce((sum, ord) => sum + (ord.total || 0), 0);
+  }, [orders]);
+
+  const totalItemsServed = useMemo(() => {
+    return orders.reduce((sum, ord) => sum + ord.items.reduce((iSum, it) => iSum + it.quantity, 0), 0);
+  }, [orders]);
+
+  // Filtered orders
+  const filteredOrders = useMemo(() => {
+    if (filter === "counter") {
+      return orders.filter((o) => o.payments?.some((p) => p.method === "COUNTER"));
+    }
+    if (filter === "card") {
+      return orders.filter((o) => o.payments?.some((p) => ["CARD", "WALLET"].includes(p.method)));
+    }
+    return orders;
+  }, [orders, filter]);
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
-          {status === "ready" && `${orders.length} table${orders.length !== 1 ? "s" : ""}`}
-        </p>
-        <CompletedDatePicker value={selectedDate} onChange={setSelectedDate} />
+    <div className="flex flex-col gap-5 pb-28 max-w-3xl mx-auto w-full font-poppins">
+      {/* ── Top Header Banner & Date Selector ────────────────────────────── */}
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[22px] sm:text-[24px] font-black text-slate-900 dark:text-white tracking-tight leading-none">
+              Completed Orders
+            </h1>
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">
+              Historical settled tables, guest split payments, and receipt records
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <CompletedDatePicker value={selectedDate} onChange={setSelectedDate} />
+            <button
+              onClick={() => void load(selectedDate)}
+              className="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors shadow-sm"
+              title="Refresh date records"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* ── Daily Summary Stat Cards ─────────────────────────────────────── */}
+        {status === "ready" && orders.length > 0 && (
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            {/* Tables Settled */}
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col items-center sm:items-start text-center sm:text-left">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1.5">
+                <PackageCheck className="w-4 h-4" />
+              </div>
+              <span className="text-[18px] sm:text-[20px] font-black text-slate-900 dark:text-white leading-tight">
+                {orders.length}
+              </span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                Settled Tables
+              </span>
+            </div>
+
+            {/* Total Revenue */}
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col items-center sm:items-start text-center sm:text-left">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1.5">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <span className="text-[18px] sm:text-[20px] font-black text-amber-600 dark:text-amber-400 leading-tight">
+                {formatCurrency(totalRevenue)}
+              </span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                Total Settled
+              </span>
+            </div>
+
+            {/* Items Served */}
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col items-center sm:items-start text-center sm:text-left">
+              <div className="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1.5">
+                <Utensils className="w-4 h-4" />
+              </div>
+              <span className="text-[18px] sm:text-[20px] font-black text-slate-900 dark:text-white leading-tight">
+                {totalItemsServed}
+              </span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                Dishes Served
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* ── Segmented Category Filter ──────────────────────────────────── */}
+        {orders.length > 0 && (
+          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 backdrop-blur-md overflow-x-auto no-scrollbar border border-slate-300/50 dark:border-slate-700/60 shadow-inner">
+            <button
+              onClick={() => setFilter("all")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold transition-all whitespace-nowrap ${
+                filter === "all"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <span>All Settled</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-black">
+                {orders.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setFilter("counter")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold transition-all whitespace-nowrap ${
+                filter === "counter"
+                  ? "bg-amber-500 text-slate-950 shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <Coins className="w-3.5 h-3.5" />
+              <span>Cash / Counter</span>
+            </button>
+
+            <button
+              onClick={() => setFilter("card")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold transition-all whitespace-nowrap ${
+                filter === "card"
+                  ? "bg-blue-500 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Card / Digital</span>
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* ── Loading State ────────────────────────────────────────────────── */}
       {status === "loading" && (
         <div className="flex flex-col items-center justify-center py-20 gap-4 text-slate-400 dark:text-slate-500">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-50 to-white dark:from-slate-800 dark:to-slate-800/60 border border-emerald-100 dark:border-slate-700 shadow-[0_8px_20px_-8px_rgba(16,185,129,0.25)] flex items-center justify-center">
-            <Loader2 className="w-6 h-6 animate-spin text-emerald-500" strokeWidth={2} />
+          <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-md flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-500" strokeWidth={2.5} />
           </div>
-          <p className="text-[13px] font-semibold">Loading completed orders…</p>
+          <p className="text-[13px] font-semibold">Retrieving history records…</p>
         </div>
       )}
 
+      {/* ── Error State ──────────────────────────────────────────────────── */}
       {status === "error" && (
-        <div className="flex flex-col items-center justify-center py-16 gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-50 to-white dark:from-slate-800 dark:to-slate-800/60 border border-red-100 dark:border-red-900/30 shadow-[0_8px_20px_-8px_rgba(239,68,68,0.25)] flex items-center justify-center">
-            <WifiOff className="w-6 h-6 text-red-400 dark:text-red-500" strokeWidth={1.75} />
+        <div className="flex flex-col items-center justify-center py-16 gap-4 text-center rounded-3xl bg-white dark:bg-slate-900 border border-red-500/20 shadow-sm p-6">
+          <div className="w-14 h-14 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center">
+            <WifiOff className="w-6 h-6" strokeWidth={2} />
           </div>
-          <div className="text-center">
-            <p className="text-[14px] font-bold text-slate-700 dark:text-slate-300">Couldn&apos;t load completed orders</p>
-            <p className="text-[12px] text-slate-400 dark:text-slate-500 mt-1">{error}</p>
+          <div>
+            <p className="text-[15px] font-bold text-slate-900 dark:text-white">Couldn&apos;t load order history</p>
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">{error}</p>
           </div>
           <button
             onClick={() => void load(selectedDate)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-sm"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-[12px] font-bold bg-emerald-600 text-white shadow-md transition-all active:scale-95"
           >
-            <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.5} />
-            Retry
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry Query
           </button>
         </div>
       )}
 
-      {status === "ready" && orders.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-24 gap-4">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-emerald-50 to-white dark:from-slate-800 dark:to-slate-800/60 border border-emerald-100 dark:border-slate-700 shadow-[0_10px_24px_-10px_rgba(16,185,129,0.25)] flex items-center justify-center">
-            <PackageCheck className="w-7 h-7 text-emerald-500 dark:text-emerald-400" strokeWidth={1.75} />
+      {/* ── Empty State ──────────────────────────────────────────────────── */}
+      {status === "ready" && filteredOrders.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-20 gap-4 text-center rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-sm p-6">
+          <div className="w-16 h-16 rounded-3xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <PackageCheck className="w-8 h-8" strokeWidth={1.8} />
           </div>
-          <div className="text-center space-y-1">
-            <p className="text-[15px] font-bold text-slate-700 dark:text-slate-300">No completed orders</p>
-            <p className="text-[13px] text-slate-400 dark:text-slate-500 max-w-xs">
-              Tables you served that were fully paid on this day will appear here
+          <div>
+            <p className="text-[16px] font-bold text-slate-900 dark:text-white">No Completed Orders Found</p>
+            <p className="text-[13px] text-slate-500 dark:text-slate-400 max-w-xs mt-1">
+              No settled table records for the selected date filter.
             </p>
           </div>
         </div>
       )}
 
-      {status === "ready" && orders.length > 0 && (
+      {/* ── Orders List ──────────────────────────────────────────────────── */}
+      {status === "ready" && filteredOrders.length > 0 && (
         <div className="space-y-3">
-          {orders.map((order) => {
+          {filteredOrders.map((order) => {
             const isExpanded = expandedId === order.id;
             const itemCount  = order.items.length;
             const members    = order.members ?? [];
@@ -142,45 +287,41 @@ export function CompletedOrdersView() {
               <div
                 key={order.id}
                 className={`
-                  relative rounded-[20px] overflow-hidden
-                  bg-gradient-to-b from-white to-emerald-50/20 dark:from-slate-800 dark:to-slate-800/70
-                  border border-emerald-100/80 dark:border-emerald-800/20
-                  shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_28px_-14px_rgba(15,23,42,0.18)]
-                  dark:shadow-[0_1px_2px_rgba(0,0,0,0.30),0_10px_28px_-14px_rgba(0,0,0,0.55)]
-                  transition-shadow duration-200
-                  ${isExpanded ? "shadow-[0_4px_24px_-8px_rgba(16,185,129,0.22)] dark:shadow-[0_4px_28px_-8px_rgba(16,185,129,0.18)]" : ""}
+                  relative rounded-2xl overflow-hidden
+                  bg-white dark:bg-slate-900
+                  border border-emerald-500/25 dark:border-emerald-500/20
+                  shadow-md transition-all duration-200
+                  ${isExpanded ? "shadow-lg ring-1 ring-emerald-500/30" : ""}
                 `}
               >
-                {/* Top gradient accent */}
-                <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-emerald-400 to-teal-400 opacity-80" />
-
-                {/* Subtle premium sheen */}
-                <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/50 dark:bg-white/[0.03] blur-2xl" />
+                {/* Left accent strip */}
+                <div className="absolute top-0 left-0 bottom-0 w-1.5 bg-emerald-500" />
 
                 <button
                   onClick={() => setExpandedId(isExpanded ? null : order.id)}
-                  className="relative w-full flex items-center gap-4 pl-5 pr-4 pt-4 pb-4 text-left hover:bg-emerald-50/30 dark:hover:bg-slate-700/20 transition-colors duration-150"
+                  className="relative w-full flex items-center gap-4 pl-5 pr-4 py-4 text-left hover:bg-emerald-50/30 dark:hover:bg-slate-800/50 transition-colors duration-150"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-[0_4px_12px_rgba(16,185,129,0.30)] flex items-center justify-center flex-shrink-0">
-                    <CheckCircle2 className="w-4.5 h-4.5 text-white" strokeWidth={2.5} />
+                  <div className="w-11 h-11 rounded-xl bg-emerald-500/15 dark:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" strokeWidth={2.2} />
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[8px] font-bold tracking-[0.35em] uppercase text-slate-400 dark:text-slate-500">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[9px] font-bold tracking-[0.25em] uppercase text-slate-400 dark:text-slate-500">
                         Table
                       </span>
                       <span
-                        className="text-[1.6rem] font-bold leading-none text-slate-800 dark:text-slate-100"
+                        className="text-[1.8rem] font-bold leading-none text-slate-900 dark:text-white"
                         style={{ fontFamily: "var(--font-cormorant),'Cormorant Garamond',Georgia,serif" }}
                       >
                         {order.tableNumber}
                       </span>
                     </div>
+
                     <div className="flex items-center gap-1 mt-0.5">
-                      <Clock className="w-3 h-3 text-slate-300 dark:text-slate-600 flex-shrink-0" strokeWidth={2} />
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium tabular-nums">
-                        Cleared at {formatTime(order.completedAt)}
+                      <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 flex-shrink-0" strokeWidth={2} />
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold tabular-nums">
+                        Settled at {formatTime(order.completedAt)}
                       </span>
                     </div>
 
@@ -194,46 +335,47 @@ export function CompletedOrdersView() {
                               <span
                                 key={`${name}-${i}`}
                                 title={name}
-                                className={`w-5 h-5 rounded-full flex items-center justify-center text-[7.5px] font-black ring-2 ring-white dark:ring-slate-800 ${c.bg} ${c.text}`}
+                                className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-black ring-2 ring-white dark:ring-slate-900 ${c.bg} ${c.text}`}
                               >
                                 {initials(name)}
                               </span>
                             );
                           })}
                           {memberOverflow > 0 && (
-                            <span className="w-5 h-5 rounded-full flex items-center justify-center text-[7.5px] font-black ring-2 ring-white dark:ring-slate-800 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">
+                            <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-black ring-2 ring-white dark:ring-slate-900 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                               +{memberOverflow}
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 truncate">
-                          {members.length === 1 ? members[0] : `${members.length} guests`}
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                          {members.length === 1 ? members[0] : `${members.length} guests seated`}
                         </span>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                    <span className="text-[13px] font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {/* Total & Chevron */}
+                  <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                    <span className="text-[16px] font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
                       {formatCurrency(order.total)}
                     </span>
                     <ChevronDown
-                      className={`w-3.5 h-3.5 text-slate-300 dark:text-slate-600 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+                      className={`w-4 h-4 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
                       strokeWidth={2.5}
                     />
                   </div>
                 </button>
 
+                {/* ── Expanded Detail Breakdown ─────────────────────────────── */}
                 {isExpanded && (
-                  <div className="relative border-t border-emerald-100/70 dark:border-slate-700/60 pl-5 pr-4 pt-3.5 pb-4 space-y-4">
-
-                    {/* Guests */}
+                  <div className="relative border-t border-slate-100 dark:border-slate-800 pl-5 pr-4 pt-4 pb-4 space-y-4 bg-slate-50/50 dark:bg-slate-900/50">
+                    {/* Guests List */}
                     {members.length > 0 && (
                       <div>
                         <div className="flex items-center gap-1.5 mb-2">
-                          <Users className="w-3 h-3 text-slate-300 dark:text-slate-600" strokeWidth={2.25} />
-                          <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-slate-400 dark:text-slate-500">
-                            Guests at Table
+                          <Users className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" strokeWidth={2} />
+                          <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-slate-400 dark:text-slate-500">
+                            Seated Guests
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -252,12 +394,12 @@ export function CompletedOrdersView() {
                       </div>
                     )}
 
-                    {/* Items */}
+                    {/* Items Breakdown */}
                     <div>
                       <div className="flex items-center gap-1.5 mb-2">
-                        <PackageCheck className="w-3 h-3 text-slate-300 dark:text-slate-600" strokeWidth={2.25} />
-                        <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-slate-400 dark:text-slate-500">
-                          Items Ordered
+                        <PackageCheck className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" strokeWidth={2} />
+                        <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-slate-400 dark:text-slate-500">
+                          Items Served & Billed ({itemCount})
                         </span>
                       </div>
                       {itemCount === 0 ? (
@@ -271,16 +413,16 @@ export function CompletedOrdersView() {
                             return (
                               <li
                                 key={item.id ?? i}
-                                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-50/80 dark:bg-slate-700/30"
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 shadow-sm"
                               >
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 dark:bg-emerald-600 flex-shrink-0" />
-                                <span className="text-[12px] font-black text-slate-500 dark:text-slate-400 flex-shrink-0 tabular-nums">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 dark:bg-emerald-500 flex-shrink-0" />
+                                <span className="text-[12px] font-black text-slate-700 dark:text-slate-300 flex-shrink-0 tabular-nums">
                                   {item.quantity}×
                                 </span>
-                                <span className="text-[12px] text-slate-700 dark:text-slate-200 flex-1 leading-snug min-w-0">
+                                <span className="text-[12px] font-bold text-slate-800 dark:text-slate-200 flex-1 leading-snug min-w-0">
                                   {item.name}
                                   {item.notes && (
-                                    <span className="ml-1.5 text-[10px] text-slate-400 dark:text-slate-500 italic">
+                                    <span className="ml-1.5 text-[11px] text-slate-400 dark:text-slate-500 italic font-normal">
                                       · {item.notes}
                                     </span>
                                   )}
@@ -301,35 +443,35 @@ export function CompletedOrdersView() {
                     {payments.length > 0 && (
                       <div>
                         <div className="flex items-center gap-1.5 mb-2">
-                          <Receipt className="w-3 h-3 text-slate-300 dark:text-slate-600" strokeWidth={2.25} />
-                          <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-slate-400 dark:text-slate-500">
-                            Payment
+                          <Receipt className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" strokeWidth={2} />
+                          <span className="text-[10px] font-bold tracking-[0.2em] uppercase text-slate-400 dark:text-slate-500">
+                            Payment Breakdown
                           </span>
                         </div>
-                        <div className="rounded-xl border border-slate-100 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+                        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden bg-white dark:bg-slate-800/80 shadow-sm">
                           {payments.map((p, i) => (
-                            <div key={i} className="flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-800/40">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-400 flex-shrink-0">
+                            <div key={i} className="flex items-center justify-between px-3.5 py-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 flex-shrink-0">
                                   <MethodIcon method={p.method} />
                                 </span>
-                                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
+                                <span className="text-[12px] font-bold text-slate-800 dark:text-slate-200 truncate">
                                   {p.nickname}
                                 </span>
-                                <span className="text-[9px] font-bold uppercase tracking-wide text-slate-300 dark:text-slate-600 flex-shrink-0">
+                                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700/60 text-slate-500 dark:text-slate-400 flex-shrink-0">
                                   {METHOD_LABEL[p.method] ?? p.method}
                                 </span>
                               </div>
-                              <span className="text-[11px] font-black text-slate-700 dark:text-slate-200 tabular-nums flex-shrink-0">
+                              <span className="text-[12px] font-black text-slate-900 dark:text-white tabular-nums flex-shrink-0">
                                 {formatCurrency(p.amount)}
                               </span>
                             </div>
                           ))}
-                          <div className="flex items-center justify-between px-3 py-2 bg-emerald-50/60 dark:bg-emerald-900/10">
-                            <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                              Total
+                          <div className="flex items-center justify-between px-3.5 py-2.5 bg-emerald-50/80 dark:bg-emerald-950/40">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                              Total Settled
                             </span>
-                            <span className="text-[12px] font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            <span className="text-[14px] font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
                               {formatCurrency(order.total)}
                             </span>
                           </div>
@@ -339,9 +481,9 @@ export function CompletedOrdersView() {
 
                     {order.orderId && (
                       <div className="flex items-center gap-1.5 pt-1">
-                        <Hash className="w-3 h-3 text-slate-200 dark:text-slate-700 flex-shrink-0" strokeWidth={2} />
-                        <span className="text-[10px] font-semibold tracking-[0.15em] text-slate-300 dark:text-slate-600">
-                          {order.orderId}
+                        <Hash className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 flex-shrink-0" strokeWidth={2} />
+                        <span className="text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
+                          Session Ref #{order.orderId}
                         </span>
                       </div>
                     )}

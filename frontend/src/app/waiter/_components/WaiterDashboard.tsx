@@ -382,25 +382,7 @@ export default function WaiterDashboard() {
       </header>
 
       {/* ── Scrollable content ───────────────────────────────────────────── */}
-      <main className="flex-1 px-5 pt-5 pb-28">
-
-        {/* Page heading */}
-        <div className="mb-5 flex items-center justify-between">
-          <h1 className="text-[17px] font-black text-slate-800 dark:text-slate-100 tracking-tight">
-            {PAGE_TITLE[activeView]}
-          </h1>
-          {activeView === "my-orders" && (activeOrderTables.length + awaitingPaymentTables.length) > 0 && (
-            <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
-              {activeOrderTables.length} active
-              {awaitingPaymentTables.length > 0 && `, ${awaitingPaymentTables.length} awaiting`}
-            </span>
-          )}
-          {activeView === "table-overview" && fetchStatus === "ready" && (
-            <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
-              {tables.length} table{tables.length !== 1 ? "s" : ""}
-            </span>
-          )}
-        </div>
+      <main className="flex-1 px-4 sm:px-6 pt-5 pb-28">
 
         {/* ── Views ───────────────────────────────────────────────────────── */}
         {activeView === "table-overview" && (
