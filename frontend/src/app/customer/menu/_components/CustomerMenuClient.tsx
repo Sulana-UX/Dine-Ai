@@ -1202,7 +1202,7 @@ export default function CustomerMenuClient() {
       .catch(() => {});
 
     // Fetch restaurant active theme
-    fetch("/api/v1/store-settings", { signal: AbortSignal.timeout(3500) })
+    fetch("/api/v1/store-settings", { signal: AbortSignal.timeout(3500), cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.themeColor) {
@@ -1453,6 +1453,28 @@ export default function CustomerMenuClient() {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
     >
+      <style>{`
+        ${theme.isLight ? `
+          .text-white { color: ${theme.headingColor} !important; }
+          .text-white\\/95, .text-white\\/90 { color: ${theme.headingColor} !important; opacity: 0.9; }
+          .text-white\\/80 { color: ${theme.headingColor} !important; opacity: 0.8; }
+          .text-white\\/60, .text-white\\/50 { color: ${theme.subtextColor} !important; }
+          .text-white\\/40, .text-white\\/30, .text-white\\/20 { color: ${theme.mutedColor} !important; }
+          
+          .bg-black\\/5, .bg-black\\/10, .bg-black\\/20, .bg-black\\/25, .bg-black\\/30, .bg-black\\/40, .bg-black\\/50, .bg-black\\/60, .bg-black\\/80, .bg-black\\/90 {
+            background-color: rgba(255, 255, 255, 0.5) !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
+          }
+          
+          .border-white\\/5, .border-white\\/10, .border-white\\/15, .border-white\\/20 {
+            border-color: rgba(0, 0, 0, 0.1) !important;
+          }
+          
+          .bg-white\\/5, .bg-white\\/10, .bg-white\\/20 {
+            background-color: rgba(0, 0, 0, 0.04) !important;
+          }
+        ` : ""}
+      `}</style>
       {/* Dynamic ambient top spotlight matching theme */}
       <div
         className="fixed inset-x-0 top-0 h-[520px] pointer-events-none z-0 transition-all duration-700"
