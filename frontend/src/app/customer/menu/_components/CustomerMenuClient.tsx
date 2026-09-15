@@ -1837,9 +1837,10 @@ export default function CustomerMenuClient() {
               onClick={openCart}
               className="w-full relative overflow-hidden flex items-center justify-between p-3 px-4 rounded-2xl shadow-2xl active:scale-[0.98] transition-all group select-none"
               style={{
-                background: `linear-gradient(135deg, ${theme.secondary}, ${theme.primary})`,
-                boxShadow: `0 14px 36px ${theme.glowColor}, 0 2px 10px rgba(0,0,0,0.45)`,
-                border: `1px solid ${theme.primary}99`,
+                background: "rgba(15, 15, 20, 0.85)",
+                backdropFilter: "blur(16px)",
+                boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
+                border: "1px solid rgba(255,255,255,0.08)",
               }}
             >
               {totalQty > 0 ? (
