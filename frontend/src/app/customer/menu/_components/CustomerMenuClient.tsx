@@ -909,7 +909,7 @@ function AiWaiterBubble({
       <AnimatePresence>
         {expanded && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.8, y: 20, originBottom: true, originRight: true }}
+            initial={{ opacity: 0, scale: 0.8, y: 20, originX: 1, originY: 1 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 20 }}
             transition={{ type: "spring", stiffness: 400, damping: 25 }}
@@ -1990,7 +1990,7 @@ export default function CustomerMenuClient() {
       {/* ── Upsell strip ──────────────────────────────────────────────────────── */}
       <AnimatePresence>
         {upsellVisible && visibleUpsells.length > 0 && (
-          <UpsellStrip
+          <AiWaiterBubble
             key="upsell"
             suggestions={visibleUpsells}
             menuItems={items}
