@@ -878,7 +878,7 @@ function MenuItemCard({
 
 // ── UpsellStrip ───────────────────────────────────────────────────────────────
 
-function UpsellStrip({
+function AiWaiterBubble({
   suggestions, menuItems, onAdd, onDismiss, theme,
 }: {
   suggestions: { id: number; reason: string }[];
@@ -893,117 +893,140 @@ function UpsellStrip({
     [suggestions, menuItems],
   );
 
+  const [expanded, setExpanded] = useState(true);
+
   if (resolved.length === 0) return null;
 
   return (
     <motion.div
-      key="upsell-strip"
-      className="fixed inset-x-0 bottom-24 z-30 pointer-events-none font-poppins"
-      initial={{ opacity: 0, y: 40, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0,  scale: 1 }}
-      exit={{    opacity: 0, y: 32, scale: 0.95 }}
-      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+      key="ai-waiter-bubble"
+      className="fixed right-4 bottom-24 z-[70] font-poppins flex flex-col items-end"
+      initial={{ opacity: 0, y: 20, scale: 0.8 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.8 }}
+      transition={{ type: "spring", stiffness: 400, damping: 25 }}
     >
-      {/* Upward shadow so it floats over the menu */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-44 pointer-events-none"
-        style={{ background: "linear-gradient(to top, rgba(4,3,2,0.97) 0%, transparent 100%)" }}
-      />
-
-      <div className="relative px-4 pb-6 max-w-lg mx-auto pointer-events-auto">
-        <div
-          className="rounded-2xl overflow-hidden"
-          style={{
-            background:     "rgba(18,12,5,0.98)",
-            border:         `1px solid ${currentTheme.badgeBorder}`,
-            backdropFilter: "blur(20px)",
-            boxShadow:      `0 -8px 40px rgba(0,0,0,0.60), 0 0 20px ${currentTheme.glowColor}`,
-          }}
-        >
-          {/* Header */}
-          <div className="flex items-center gap-2 px-4 pt-3 pb-2.5">
-            <Sparkles className="w-3.5 h-3.5" style={{ color: currentTheme.primary }} strokeWidth={2} />
-            <span
-              className="text-[10px] font-black uppercase tracking-[0.18em]"
-              style={{ color: currentTheme.textColor }}
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8, y: 20, originBottom: true, originRight: true }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.8, y: 20 }}
+            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+            className="mb-3 max-w-[280px] sm:max-w-[320px]"
+          >
+            <div 
+              className="rounded-2xl rounded-br-sm overflow-hidden p-3"
+              style={{
+                background: "rgba(18,12,5,0.95)",
+                border: `1px solid ${currentTheme.badgeBorder}`,
+                backdropFilter: "blur(20px)",
+                boxShadow: `0 8px 32px rgba(0,0,0,0.5), 0 0 20px ${currentTheme.glowColor}40`,
+              }}
             >
-              Pairs well with your order
-            </span>
-            <span
-              className="text-[7px] font-black text-white px-1.5 py-0.5 rounded-full"
-              style={{ background: currentTheme.tagGradient }}
-            >
-              AI
-            </span>
-            <button
-              onClick={onDismiss}
-              className="ml-auto w-6 h-6 flex items-center justify-center rounded-full active:scale-90 transition-transform"
-              style={{ background: "rgba(255,255,255,0.06)" }}
-              aria-label="Dismiss"
-            >
-              <X className="w-3 h-3" style={{ color: "rgba(255,255,255,0.35)" }} strokeWidth={2.5} />
-            </button>
-          </div>
-
-          {/* Cards */}
-          <div className="px-3 pb-3 flex gap-2">
-            {resolved.map((s, i) => (
-              <motion.div
-                key={s.id}
-                className="flex-1 flex items-center gap-2.5 rounded-xl p-2"
-                style={{
-                  background: "rgba(255,255,255,0.04)",
-                  border:     "1px solid rgba(255,255,255,0.07)",
-                }}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.07, duration: 0.28, ease: "easeOut" }}
-              >
-                {/* Thumbnail */}
-                <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
-                  {s.item.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={s.item.imageUrl}
-                      alt={s.item.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      className="w-full h-full flex items-center justify-center"
-                      style={{ background: "rgba(255,255,255,0.03)" }}
-                    >
-                      <ImageIcon className="w-4 h-4 text-white/20" strokeWidth={1.5} />
-                    </div>
-                  )}
-                </div>
-
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-bold leading-tight truncate" style={{ color: "rgba(255,255,255,0.90)" }}>
-                    {s.item.name}
-                  </p>
-                  <p className="text-[9px] leading-snug mt-0.5 line-clamp-2" style={{ color: "rgba(251,191,36,0.60)" }}>
-                    {s.reason}
-                  </p>
-                  <p className="text-[12px] font-black tabular-nums mt-0.5" style={{ color: "#fbbf24" }}>
-                    {lkr(s.item.price)}
-                  </p>
-                </div>
-
-                {/* Add button */}
-                <button
-                  onClick={() => onAdd(s.item)}
-                  className="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-xl active:scale-90 transition-transform"
-                  style={{ background: "linear-gradient(135deg, #78350f, #b45309 50%, #d97706)" }}
+              {/* Header */}
+              <div className="flex items-center gap-2 mb-3">
+                <div 
+                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                  style={{ background: `linear-gradient(135deg, ${currentTheme.secondary}, ${currentTheme.primary})` }}
                 >
-                  <Plus className="w-4 h-4 text-white" strokeWidth={2.5} />
+                  <Sparkles className="w-3.5 h-3.5 text-white" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[12px] font-bold text-white leading-tight">
+                    AI Waiter
+                  </span>
+                  <span className="text-[9px] text-white/60 leading-tight">
+                    Perfect pairings for you
+                  </span>
+                </div>
+                <button
+                  onClick={() => setExpanded(false)}
+                  className="ml-auto flex items-center justify-center w-6 h-6 rounded-full bg-white/5 active:scale-90 transition-transform"
+                >
+                  <X className="w-3 h-3 text-white/50" strokeWidth={2.5} />
                 </button>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </div>
+              </div>
+
+              {/* Cards */}
+              <div className="flex flex-col gap-2.5">
+                {resolved.map((s, i) => (
+                  <motion.div
+                    key={s.id}
+                    className="flex items-center gap-3 p-2 rounded-xl relative overflow-hidden"
+                    style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.1, duration: 0.3 }}
+                  >
+                    {/* Thumbnail */}
+                    <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-white/5">
+                      {s.item.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={s.item.imageUrl}
+                          alt={s.item.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <ImageIcon className="w-4 h-4 text-white/20" strokeWidth={1.5} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Info */}
+                    <div className="flex-1 min-w-0 py-0.5">
+                      <p className="text-[11.5px] font-bold text-white/95 leading-tight truncate">
+                        {s.item.name}
+                      </p>
+                      <p className="text-[9.5px] leading-snug mt-0.5 line-clamp-2" style={{ color: currentTheme.primary }}>
+                        {s.reason}
+                      </p>
+                      <p className="text-[12px] font-black tabular-nums mt-0.5 text-[#fbbf24]">
+                        {lkr(s.item.price)}
+                      </p>
+                    </div>
+
+                    {/* Add button */}
+                    <button
+                      onClick={() => onAdd(s.item)}
+                      className="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg active:scale-90 transition-transform mr-0.5"
+                      style={{ background: "linear-gradient(135deg, #78350f, #b45309 50%, #d97706)" }}
+                    >
+                      <Plus className="w-4 h-4 text-white" strokeWidth={2.5} />
+                    </button>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Floating AI Icon */}
+      <motion.button
+        onClick={() => {
+          if (expanded) onDismiss(); 
+          else setExpanded(true);
+        }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        className="w-12 h-12 rounded-full flex items-center justify-center shadow-2xl relative"
+        style={{
+          background: `linear-gradient(135deg, ${currentTheme.secondary}, ${currentTheme.primary})`,
+          boxShadow: `0 0 20px ${currentTheme.glowColor}80, 0 8px 24px rgba(0,0,0,0.5)`,
+        }}
+      >
+        {expanded ? (
+          <X className="w-5 h-5 text-white" strokeWidth={2.5} />
+        ) : (
+          <Sparkles className="w-5 h-5 text-white" strokeWidth={2} />
+        )}
+        {!expanded && (
+           <span className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-full border-2 border-[#120c05]" />
+        )}
+      </motion.button>
     </motion.div>
   );
 }
