@@ -48,21 +48,29 @@
 
 ## 🖼️ Screenshots
 
-| Management portal |
-|:---:|
-| <img src="docs/screenshots/login.png" alt="Login" width="800" /> |
+### Manager dashboard
+<img src="docs/screenshots/admin-dashboard.png" alt="Manager dashboard with AI revenue forecast and best-seller predictions" width="100%" />
 
-<!--
-  Add more screenshots to docs/screenshots/ and uncomment the rows below.
+<table>
+  <tr>
+    <td align="center" width="50%"><b>Live operations</b><br/><img src="docs/screenshots/live-ops.png" alt="Live operations" /></td>
+    <td align="center" width="50%"><b>Menu management with AI tagging</b><br/><img src="docs/screenshots/menu-management.jpg" alt="Menu management" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>QR code manager</b><br/><img src="docs/screenshots/tables-qr.png" alt="Table QR codes" /></td>
+    <td align="center"><b>Management portal login</b><br/><img src="docs/screenshots/login.png" alt="Login" /></td>
+  </tr>
+</table>
 
-| Admin dashboard | Live Ops |
-|:---:|:---:|
-| <img src="docs/screenshots/admin-dashboard.png" width="420" /> | <img src="docs/screenshots/live-ops.png" width="420" /> |
+### Guest experience
 
-| Customer menu (mobile) | Kitchen display | Waiter app |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/customer-menu.png" width="260" /> | <img src="docs/screenshots/chef.png" width="260" /> | <img src="docs/screenshots/waiter.png" width="260" /> |
--->
+<table>
+  <tr>
+    <td align="center" width="25%"><b>Scan the table QR</b><br/><img src="docs/screenshots/scan.png" alt="QR scan welcome screen" /></td>
+    <td align="center" width="25%"><b>Mobile menu</b><br/><img src="docs/screenshots/customer-menu.jpg" alt="Customer mobile menu" /></td>
+    <td align="center" width="50%"><b>Desktop menu</b><br/><img src="docs/screenshots/customer-menu-desktop.jpg" alt="Customer desktop menu" /></td>
+  </tr>
+</table>
 
 ## 🏗️ Architecture
 
