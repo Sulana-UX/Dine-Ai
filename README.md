@@ -66,9 +66,12 @@
 
 <table>
   <tr>
-    <td align="center" width="25%"><b>Scan the table QR</b><br/><img src="docs/screenshots/scan.png" alt="QR scan welcome screen" /></td>
-    <td align="center" width="25%"><b>Mobile menu</b><br/><img src="docs/screenshots/customer-menu.jpg" alt="Customer mobile menu" /></td>
-    <td align="center" width="50%"><b>Desktop menu</b><br/><img src="docs/screenshots/customer-menu-desktop.jpg" alt="Customer desktop menu" /></td>
+    <td align="center" width="33%"><b>Scan the table QR</b><br/><img src="docs/screenshots/scan.png" alt="QR scan welcome screen" /></td>
+    <td align="center" width="33%"><b>Mobile menu</b><br/><img src="docs/screenshots/customer-menu.jpg" alt="Customer mobile menu" /></td>
+    <td align="center" width="33%"><b>AI Waiter suggests sides</b><br/><img src="docs/screenshots/ai-upsell.jpg" alt="AI waiter suggesting side dishes and drinks" /></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><b>Desktop menu</b><br/><img src="docs/screenshots/customer-menu-desktop.jpg" alt="Customer desktop menu" /></td>
   </tr>
 </table>
 
