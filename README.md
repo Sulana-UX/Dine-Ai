@@ -163,6 +163,23 @@ npm run dev                # http://localhost:3000
 | AI service | Azure App Service |
 | Database | Supabase PostgreSQL |
 
+## 👥 Team
+
+This is a group project by:
+
+<table>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://github.com/Sulana-UX"><img src="https://github.com/Sulana-UX.png" width="90" style="border-radius:50%" alt="Sulana Uduwana"/><br/><b>Sulana Uduwana</b></a><br/>
+      <sub>@Sulana-UX</sub>
+    </td>
+    <td align="center" width="160">
+      <a href="https://github.com/Indeewari04"><img src="https://github.com/Indeewari04.png" width="90" style="border-radius:50%" alt="Indeewari Thennakoon"/><br/><b>Indeewari Thennakoon</b></a><br/>
+      <sub>@Indeewari04</sub>
+    </td>
+  </tr>
+</table>
+
 ---
 
 <div align="center">
