@@ -9,6 +9,7 @@ interface KDSHeaderProps {
   chef:           ChefProfile;
   onMenuClick:    () => void;
   activeCount:    number;
+    lateCount:      number;
   muted:          boolean;
   onToggleMute:   () => void;
   isConnected:    boolean;
@@ -16,7 +17,7 @@ interface KDSHeaderProps {
 }
 
 export default function KDSHeader({
-  chef, onMenuClick, activeCount,
+    chef, onMenuClick, activeCount, lateCount,
   muted, onToggleMute, isConnected, clock,
 }: KDSHeaderProps) {
   const sectionLabel = chef.section === "ALL" ? "All Stations" : `${chef.section} Kitchen`;
@@ -123,6 +124,19 @@ export default function KDSHeader({
             )}
           </div>
         </div>
+        
+            {/* Late orders badge */}
+            {lateCount > 0 && (
+              <>
+                <div className="w-px h-3.5 bg-slate-200" />
+                <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-600">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                  <span className="text-[11px] font-black tabular-nums">
+                    {lateCount} <span className="text-[10px] font-bold uppercase tracking-wide">Late</span>
+                  </span>
+                </div>
+              </>
+            )}
 
         {/* ── Right: Audio Control + Chef Capsule ───────────────────────── */}
         <div className="flex items-center gap-2.5 flex-shrink-0">
