@@ -73,7 +73,19 @@ const STATUS: Record<TableStatus, StatusStyle> = {
     accent:   "bg-slate-300 dark:bg-slate-600",
   },
 };
+// ── Ready food waiting too long ────────────────────────────────────────────────
 
+const COLD_AFTER_MIN = 3; // minutes before a READY dish is flagged
+
+const GETTING_COLD: StatusStyle = {
+  label:    "Getting Cold!",
+  border:   "border-orange-400 dark:border-orange-500/60",
+  headerBg: "bg-orange-50 dark:bg-orange-950/30",
+  badge:    "bg-orange-500 text-white border border-orange-600",
+  dot:      "bg-orange-500",
+  pulse:    true,
+  accent:   "bg-orange-500",
+};
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export interface WaiterTableCardProps {
@@ -88,7 +100,11 @@ export interface WaiterTableCardProps {
 export default function WaiterTableCard({
   table, now, onMarkServed, onAckWaiter, onRequestBill, onMarkItemServed,
 }: WaiterTableCardProps) {
-  const s          = STATUS[table.status];
+  const readyMin   = table.status === "READY"
+    ? (now - new Date(table.statusSince).getTime()) / 60_000
+    : 0;
+  const isCooling  = readyMin >= COLD_AFTER_MIN;
+  const s          = isCooling ? GETTING_COLD : STATUS[table.status];
   const elapsed    = formatElapsed(table.statusSince, now);
   const isOccupied = table.status !== "AVAILABLE" && table.status !== "PAID";
 
