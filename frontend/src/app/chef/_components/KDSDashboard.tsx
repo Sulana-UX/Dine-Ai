@@ -10,6 +10,7 @@ import { useKDSRealtime } from "@/hooks/useKDSRealtime";
 import KDSHeader        from "./KDSHeader";
 import KDSSidebar       from "./KDSSidebar";
 import StationColumn    from "./StationColumn";
+import { ageMin }       from "./OrderCard";
 import PerformanceStats from "./PerformanceStats";
 import MenuAvailability from "./MenuAvailability";
 
@@ -251,6 +252,11 @@ export default function KDSDashboard() {
   );
 
   const activeCount = useMemo(() => batchedCards.filter((b) => !b.done).length, [batchedCards]);
+    // Orders waiting 18+ min — same threshold as the red card colour in OrderCard
+  const lateCount = useMemo(
+    () => batchedCards.filter((b) => !b.done && ageMin(b.placedAt, now) >= 18).length,
+    [batchedCards, now],
+  );
 
   // bumpedToday — fetched from DB so it survives page refreshes.
   // Re-fetches whenever bumpTimestamps gets a new reference, which only happens
@@ -347,6 +353,7 @@ export default function KDSDashboard() {
         chef={chef}
         onMenuClick={() => setSidebarOpen(true)}
         activeCount={activeCount}
+                lateCount={lateCount}
         muted={muted}
         onToggleMute={() => setMuted((m) => {
           localStorage.setItem("kds:muted", String(!m));
