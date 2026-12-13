@@ -28,6 +28,7 @@ export function getUrgency(min: number): Urgency {
   if (min < 18) return { border: "#F97316", timeBg: "bg-orange-100 text-orange-700", barColor: "#F97316",     pulse: true  };
   return               { border: "#EF4444", timeBg: "bg-red-100 text-red-700",       barColor: "#EF4444",     pulse: true  };
 }
+
 // ── Allergy detection ──────────────────────────────────────────────────────────
 
 const ALLERGY_WORDS = [
@@ -39,6 +40,7 @@ export function isAllergyNote(notes: string) {
   const text = notes.toLowerCase();
   return ALLERGY_WORDS.some((w) => text.includes(w));
 }
+
 // ── OrderCard ──────────────────────────────────────────────────────────────────
 
 export default function OrderCard({
@@ -137,7 +139,7 @@ export default function OrderCard({
               ×{batch.totalQty}
             </span>
           </div>
-                    {batch.notes && (isAllergyNote(batch.notes) ? (
+          {batch.notes && (isAllergyNote(batch.notes) ? (
             <div className="flex items-start gap-2 px-3 py-2 rounded-xl mt-2"
                  style={{ background: "#FEF2F2", border: "2px solid #EF4444" }}>
               <AlertTriangle className="w-4 h-4 flex-shrink-0 text-red-600 mt-px" strokeWidth={2.5} />
@@ -155,6 +157,7 @@ export default function OrderCard({
               <span className="text-[11px] font-semibold text-amber-900 leading-snug">{batch.notes}</span>
             </div>
           ))}
+        </div>
 
         {/* Bottom action strip */}
         <div className="px-3 pb-3 pt-1 flex-shrink-0">
