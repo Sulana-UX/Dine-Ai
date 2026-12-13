@@ -28,7 +28,17 @@ export function getUrgency(min: number): Urgency {
   if (min < 18) return { border: "#F97316", timeBg: "bg-orange-100 text-orange-700", barColor: "#F97316",     pulse: true  };
   return               { border: "#EF4444", timeBg: "bg-red-100 text-red-700",       barColor: "#EF4444",     pulse: true  };
 }
+// ── Allergy detection ──────────────────────────────────────────────────────────
 
+const ALLERGY_WORDS = [
+  "allerg", "nut", "peanut", "gluten", "dairy", "lactose",
+  "shellfish", "prawn", "shrimp", "crab", "egg", "soy", "sesame", "fish",
+];
+
+export function isAllergyNote(notes: string) {
+  const text = notes.toLowerCase();
+  return ALLERGY_WORDS.some((w) => text.includes(w));
+}
 // ── OrderCard ──────────────────────────────────────────────────────────────────
 
 export default function OrderCard({
@@ -127,14 +137,24 @@ export default function OrderCard({
               ×{batch.totalQty}
             </span>
           </div>
-          {batch.notes && (
+                    {batch.notes && (isAllergyNote(batch.notes) ? (
+            <div className="flex items-start gap-2 px-3 py-2 rounded-xl mt-2"
+                 style={{ background: "#FEF2F2", border: "2px solid #EF4444" }}>
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 text-red-600 mt-px" strokeWidth={2.5} />
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[10px] font-black uppercase tracking-[0.15em] text-red-600">
+                  Allergy
+                </span>
+                <span className="text-[12px] font-bold text-red-900 leading-snug">{batch.notes}</span>
+              </div>
+            </div>
+          ) : (
             <div className="flex items-start gap-2 px-3 py-2 rounded-xl mt-2"
                  style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
               <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-amber-500 mt-px" strokeWidth={2.5} />
               <span className="text-[11px] font-semibold text-amber-900 leading-snug">{batch.notes}</span>
             </div>
-          )}
-        </div>
+          ))}
 
         {/* Bottom action strip */}
         <div className="px-3 pb-3 pt-1 flex-shrink-0">
