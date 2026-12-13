@@ -76,7 +76,14 @@ export default function StationColumn({
 }) {
   const cfg    = STATION_CFG[station];
   const Icon   = cfg.icon;
-  const active = batches.filter(b => !b.done);
+  const active = batches
+  .filter(b => !b.done)
+  .sort((a, b) => {
+  
+    if (a.isExpress !== b.isExpress) return a.isExpress ? -1 : 1;
+   
+    return a.placedAt.getTime() - b.placedAt.getTime();
+  });
   const load   = getLoad(active.length);
   const avg    = avgWait(active, now);
 
